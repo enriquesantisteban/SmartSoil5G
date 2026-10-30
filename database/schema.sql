@@ -1,11 +1,11 @@
 -- ===================================================
--- SmartSoil 5G - Estructura y Configuración Inicial
+-- SmartSoil 5G - Esquema Base (Auto-Discovery)
+-- Archivo: database/schema.sql
 -- ===================================================
 
 CREATE DATABASE IF NOT EXISTS smartsoil_5g CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE smartsoil_5g;
 
--- 1. TABLA DE USUARIOS
 CREATE TABLE IF NOT EXISTS usuarios (
     id INT AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(100) NOT NULL,
@@ -13,7 +13,6 @@ CREATE TABLE IF NOT EXISTS usuarios (
     creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
--- 2. TABLA DE FINCAS
 CREATE TABLE IF NOT EXISTS fincas (
     id INT AUTO_INCREMENT PRIMARY KEY,
     usuario_id INT NOT NULL,
@@ -21,7 +20,6 @@ CREATE TABLE IF NOT EXISTS fincas (
     FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
 );
 
--- 3. TABLA DE PARCELAS Y CULTIVOS
 CREATE TABLE IF NOT EXISTS parcelas (
     id INT AUTO_INCREMENT PRIMARY KEY,
     finca_id INT NOT NULL,
@@ -31,7 +29,6 @@ CREATE TABLE IF NOT EXISTS parcelas (
     FOREIGN KEY (finca_id) REFERENCES fincas(id) ON DELETE CASCADE
 );
 
--- 4. TABLA DE DISPOSITIVOS / SONDAS
 CREATE TABLE IF NOT EXISTS dispositivos (
     id INT AUTO_INCREMENT PRIMARY KEY,
     parcela_id INT NOT NULL,
@@ -41,7 +38,6 @@ CREATE TABLE IF NOT EXISTS dispositivos (
     FOREIGN KEY (parcela_id) REFERENCES parcelas(id) ON DELETE CASCADE
 );
 
--- 5. TABLA DE LECTURAS TELEMÉTRICAS (Series Temporales)
 CREATE TABLE IF NOT EXISTS lecturas_sondas (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     dispositivo_id INT NOT NULL,
@@ -56,3 +52,7 @@ CREATE TABLE IF NOT EXISTS lecturas_sondas (
     UNIQUE KEY uniq_dispositivo_fecha (dispositivo_id, fecha_hora),
     INDEX idx_fecha_dispositivo (dispositivo_id, fecha_hora)
 );
+
+-- Único INSERT manual permitido: Tu usuario y tu llave maestra de la API
+INSERT INTO usuarios (id, nombre, denodl_api_key) VALUES 
+(1, 'Administrador Demo', '8785900644D0180B9E61848858F5F652A3CE98F494EF86163A5265BCFC77CDC1');
