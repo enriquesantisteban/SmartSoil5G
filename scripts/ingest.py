@@ -1,5 +1,10 @@
-import os
 from datetime import datetime, timedelta, timezone
+import os
+import sys
+
+# Añadimos la carpeta raíz al path de Python para poder importar 'adapters' desde 'scripts'
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
 import mysql.connector
 from adapters.denodl import fetch_denodl_data
 
