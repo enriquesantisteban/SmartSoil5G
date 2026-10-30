@@ -8,16 +8,23 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 import mysql.connector
 from adapters.denodl import fetch_denodl_data, fetch_denodl_structure
 
-# ===================================================
 # DICCIONARIO DE ANONIMIZACIÓN (Privacidad Profesional)
 # ===================================================
-# Traduce los nombres reales de la empresa a nombres seguros para tu proyecto
-MAPA_ANONIMIZACION = {
-    "HUERTA IBERIKA, S. L. - Finca Curva": "Finca Experimental Norte",
-    "HUERTA IBERIKA, S. L. - Finca Curva WS": "Finca Experimental Norte (WS)",
-    "HUERTA IBERIKA, S. L. - Finca Jose": "Finca Experimental Sur",
-    "HUERTA IBERIKA, S. L. - Finca Jose WS": "Finca Experimental Sur (WS)",
-    "HUERTA IBERIKA, S. L. - Invernadero nuevo": "Invernadero Central",
+# Traduce los nombres reales de DENODL a nombres protegidos para tu proyecto
+
+MAPA_ANONIMIZACION_FINCAS = {
+    "HUERTA IBERIKA, S.L.": "Agro Experimental Norte",
+    "Keops": "Finca Demo Almería",
+    "La Rinconada de Alfamen": "Finca Zona Norte",
+    "Miguel Rodríguez Ramón": "Explotación Agrícola Sur"
+}
+
+MAPA_ANONIMIZACION_PARCELAS = {
+    "Finca Curva": "Sector 1",
+    "Finca Jose": "Sector 2",
+    "Invernadero Nuevo": "Invernadero Principal",
+    "Níjar 2 (Intensivos)": "Parcela Intensiva A",
+    "Bellavista 01": "Parcela Experimental 1"
 }
 
 # Conexión a la base de datos MySQL en XAMPP
