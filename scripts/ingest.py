@@ -1,11 +1,9 @@
 import os
 from datetime import datetime, timedelta, timezone
 import mysql.connector
-
-# Importamos nuestro adaptador de DENODL
 from adapters.denodl import fetch_denodl_data
 
-# Configuración de base de datos
+# Conexión a la base de datos MySQL en XAMPP
 db_config = {
     "host": os.getenv("DB_HOST", "localhost"),
     "user": os.getenv("DB_USER", "root"),
@@ -16,50 +14,58 @@ db_config = {
 conn = mysql.connector.connect(**db_config)
 cursor = conn.cursor(dictionary=True)
 
-# 1. Obtener usuarios y sus API Keys
-cursor.execute("SELECT id, nombre, denodl_api_key FROM usuarios WHERE denodl_api_key IS NOT NULL")
+# 1. Leer usuarios con API Key registrada
+cursor.execute(
+    "SELECT id, nombre, denodl_api_key FROM usuarios WHERE denodl_api_key IS NOT"
+    " NULL"
+)
 usuarios = cursor.fetchall()
 
-# Rango temporal de la ingesta (últimas 2 horas)
+# Definir ventana temporal (últimas 24 horas para garantizar datos al probar)
 end_time = datetime.now(timezone.utc)
-start_time = end_time - timedelta(hours=2)
+start_time = end_time - timedelta(hours=24)
 end_str = end_time.strftime("%Y-%m-%dT%H:%M:%SZ")
 start_str = start_time.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 for usr in usuarios:
-    print(f"\n--- Procesando usuario: {usr['nombre']} ---")
+    print(f"\nSincronizando datos para el cliente: {usr['nombre']}")
 
-    # 2. Obtener dispositivos asociados al usuario (con el campo genérico 'device_id')
-    query_dispositivos = """
+    # 2. Consultar sondas asociadas al cliente
+    query = """
         SELECT d.id AS db_id, d.device_id, d.nombre_sensor, d.proveedor 
         FROM dispositivos d
         JOIN parcelas p ON d.parcela_id = p.id
         JOIN fincas f ON p.finca_id = f.id
         WHERE f.usuario_id = %s
     """
-    cursor.execute(query_dispositivos, (usr["id"],))
+    cursor.execute(query, (usr["id"],))
     dispositivos = cursor.fetchall()
 
     for disp in dispositivos:
-        provider = disp["proveedor"]
         readings = []
 
-        # 3. Enrutamiento dinámico usando el identificador genérico
-        if provider == "DENODL":
-            # Usamos disp["device_id"] en lugar de denodl_device_id
-            readings = fetch_denodl_data(disp["device_id"], usr["denodl_api_key"], start_str, end_str)
+        # Enrutamiento dinámico según proveedor
+        if disp["proveedor"] == "DENODL":
+            readings = fetch_denodl_data(
+                disp["device_id"], usr["denodl_api_key"], start_str, end_str
+            )
 
-        # 4. Inserción agnóstica en la base de datos
+        # 3. Guardar lecturas automáticamente en la base de datos
         if readings:
-            sql = """
+            insert_sql = """
                 INSERT INTO lecturas_sondas 
                 (dispositivo_id, fecha_hora, humedad_volumetrica, tension_hidrica, temperatura_suelo, conductividad_aparente, conductividad_poro)
                 VALUES (%s, %s, %s, %s, %s, %s, %s)
-                ON DUPLICATE KEY UPDATE fecha_hora = fecha_hora;
+                ON DUPLICATE KEY UPDATE 
+                    humedad_volumetrica = VALUES(humedad_volumetrica),
+                    tension_hidrica = VALUES(tension_hidrica),
+                    temperatura_suelo = VALUES(temperatura_suelo),
+                    conductividad_aparente = VALUES(conductividad_aparente),
+                    conductividad_poro = VALUES(conductividad_poro);
             """
             for reg in readings:
                 cursor.execute(
-                    sql,
+                    insert_sql,
                     (
                         disp["db_id"],
                         reg["fecha_hora"],
@@ -71,9 +77,15 @@ for usr in usuarios:
                     ),
                 )
             conn.commit()
-            print(f"Sonda [{disp['nombre_sensor']}] ({provider}): Sincronizada correctamente.")
+            print(
+                f" -> {disp['nombre_sensor']} ({disp['device_id']}):"
+                f" {len(readings)} lecturas insertadas/actualizadas."
+            )
         else:
-            print(f"Sonda [{disp['nombre_sensor']}]: Sin datos nuevos.")
+            print(
+                f" -> {disp['nombre_sensor']} ({disp['device_id']}): Sin"
+                " registros nuevos en el periodo."
+            )
 
 cursor.close()
 conn.close()
