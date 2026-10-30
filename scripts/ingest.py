@@ -29,9 +29,9 @@ start_str = start_time.strftime("%Y-%m-%dT%H:%M:%SZ")
 for usr in usuarios:
     print(f"\n--- Procesando usuario: {usr['nombre']} ---")
 
-    # 2. Obtener dispositivos asociados al usuario indicando su proveedor
+    # 2. Obtener dispositivos asociados al usuario (con el campo genérico 'device_id')
     query_dispositivos = """
-        SELECT d.id AS db_id, d.denodl_device_id, d.nombre_sensor, d.proveedor 
+        SELECT d.id AS db_id, d.device_id, d.nombre_sensor, d.proveedor 
         FROM dispositivos d
         JOIN parcelas p ON d.parcela_id = p.id
         JOIN fincas f ON p.finca_id = f.id
@@ -44,11 +44,10 @@ for usr in usuarios:
         provider = disp["proveedor"]
         readings = []
 
-        # 3. Enrutamiento dinámico según el fabricante (Patrón Adaptador)
+        # 3. Enrutamiento dinámico usando el identificador genérico
         if provider == "DENODL":
-            readings = fetch_denodl_data(disp["denodl_device_id"], usr["denodl_api_key"], start_str, end_str)
-        # elif provider == "OTRA_MARCA":
-        #     readings = fetch_otra_marca_data(disp["denodl_device_id"], ...) 
+            # Usamos disp["device_id"] en lugar de denodl_device_id
+            readings = fetch_denodl_data(disp["device_id"], usr["denodl_api_key"], start_str, end_str)
 
         # 4. Inserción agnóstica en la base de datos
         if readings:
