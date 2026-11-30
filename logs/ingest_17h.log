@@ -1,0 +1,11 @@
+=== Inicio ingesta: 2026-11-30 20:55:29 ===
+
+[Ingesta] Sincronizando catálogo para: Administrador Demo
+ -> HB Curva (13133 / Alt 100100011E0022FF): 19 lecturas guardadas/actualizadas.
+ -> Nodo 12597 (Alt 010300081E1246F4): 23 lecturas guardadas/actualizadas.
+ -> Nodo 13137 (Alt 100100011E00B57E): 20 lecturas guardadas/actualizadas.
+ -> Nodo 13128 (Alt 100100011E00211D): 27 lecturas guardadas/actualizadas.
+ -> Nodo 13129 (Alt 100100011E00864D): 16 lecturas guardadas/actualizadas.
+ -> Nodo 6670 (Alt 010300081E1297D1): 23 lecturas guardadas/actualizadas.
+ -> Nodo 7234 (Alt 020000081E122F04): Sin lecturas nuevas o con error de API.
+=== Fin ingesta: 2026-11-30 20:55:32 ===
