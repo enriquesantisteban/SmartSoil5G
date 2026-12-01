@@ -18,6 +18,12 @@ export type MoistureProjection = {
   lower: number | null
   upper: number | null
   kind: 'history' | 'forecast'
+  rain?: number | null
+  temperatureMax?: number | null
+  temperatureMin?: number | null
+  humidity?: number | null
+  et0?: number | null
+  windMax?: number | null
 }
 
 export type AiForecastResult = {
@@ -102,10 +108,15 @@ export function createAiForecast(input: {
   const projection: MoistureProjection[] = history.slice(-24).map((point) => ({
     time: point.timestamp!, label: new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(point.timestamp!)),
     historical: point.value, projected: null, lower: null, upper: null, kind: 'history',
+    rain: weatherByDate.get(point.timestamp!.slice(0, 10))?.rain ?? null,
+    temperatureMax: weatherByDate.get(point.timestamp!.slice(0, 10))?.temperatureMax ?? null,
+    humidity: weatherByDate.get(point.timestamp!.slice(0, 10))?.humidity ?? null,
+    et0: weatherByDate.get(point.timestamp!.slice(0, 10))?.et0 ?? null,
+    windMax: weatherByDate.get(point.timestamp!.slice(0, 10))?.windMax ?? null,
   }))
   let projected = latest
   if (measuredMoisture !== null) {
-    projection.push({ time: new Date().toISOString(), label: 'Ahora', historical: measuredMoisture, projected: measuredMoisture, lower: measuredMoisture, upper: measuredMoisture, kind: 'forecast' })
+    projection.push({ time: new Date().toISOString(), label: 'Ahora', historical: measuredMoisture, projected: measuredMoisture, lower: measuredMoisture, upper: measuredMoisture, kind: 'forecast', rain: null, temperatureMax: null, temperatureMin: null, humidity: null, et0: null, windMax: null })
   }
   const start = new Date()
   weather.slice(0, 7).forEach((day, index) => {
@@ -121,13 +132,15 @@ export function createAiForecast(input: {
     const trendCorrection = historySufficient ? recentResidualPerDay : observedSlope * 0.25
     const dailyTrend = trendCorrection + etLoss
     projected = Math.max(0, Math.min(75, projected + dailyTrend + rainfallGain))
-    const when = new Date(start.getTime() + (index + 1) * 86_400_000)
+    const parsedWeatherDate = /^\d{4}-\d{2}-\d{2}$/.test(day.date) ? new Date(`${day.date}T12:00:00`) : null
+    const when = parsedWeatherDate && parsedWeatherDate.getTime() > start.getTime() ? parsedWeatherDate : new Date(start.getTime() + (index + 1) * 86_400_000)
     const uncertainty = (historySufficient ? 0.8 : 2.5) * Math.sqrt(index + 1)
     projection.push({
       time: when.toISOString(), label: day.date,
       historical: null, projected: Number(projected.toFixed(1)),
       lower: Number(Math.max(0, projected - uncertainty).toFixed(1)),
-      upper: Number(Math.min(75, projected + uncertainty).toFixed(1)), kind: 'forecast',
+      upper: Number(Math.min(75, projected + uncertainty).toFixed(1)), kind: 'forecast', rain: day.rain,
+      temperatureMax: day.temperatureMax, temperatureMin: day.temperatureMin, humidity: day.humidity, et0: day.et0, windMax: day.windMax ?? null,
     })
   })
 
