@@ -18,7 +18,6 @@ export async function GET(request: Request) {
   const requestedProbeId = parameters.get('probeId')?.trim()
   const configuredProbeId = process.env.DENODL_DEVICE_ID?.trim()
   const probeId = requestedProbeId || configuredProbeId || hydroBallProbes[0].id
-  const selectedProbe = hydroBallProbes.find((probe) => probe.id === probeId)
   const allowedProbeIds = new Set([
     ...hydroBallProbes.map((probe) => probe.id),
     ...(configuredProbeId ? [configuredProbeId] : []),
@@ -35,7 +34,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const snapshot = await fetchDenodlSnapshot(datetimeFrom, datetimeTo, probeId, selectedProbe?.altId ?? undefined)
+    const snapshot = await fetchDenodlSnapshot(datetimeFrom, datetimeTo, probeId)
     return NextResponse.json(snapshot, { headers: { 'Cache-Control': 'no-store' } })
   } catch {
     return NextResponse.json(demoDenodlSnapshot(), { headers: { 'Cache-Control': 'no-store' } })

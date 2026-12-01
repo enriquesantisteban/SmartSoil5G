@@ -1,6 +1,6 @@
 import 'server-only'
 
-import type { DenodlCurveMeasure, DenodlMeasurementKey, DenodlSnapshot, DenodlSoilProfile, DenodlStatusRange } from '@/lib/smartsoil-data'
+import type { DenodlCurveMeasure, DenodlMeasurementKey, DenodlSnapshot, DenodlSoilMetadata, DenodlSoilProfile, DenodlStatusRange } from '@/lib/smartsoil-data'
 
 const DENODL_BASE_URL = 'https://z.denodl.com'
 const SERIES_ALIASES: Record<string, DenodlMeasurementKey> = {
@@ -349,15 +349,81 @@ function findCropNodeId(payload: unknown, probeId: string, probeAltId?: string):
   return cropNodeId
 }
 
+const soilMetadataCache = new Map<string, { expiresAt: number; value: Promise<DenodlSoilMetadata> }>()
+
+function getDenodlSoilMetadata(
+  deviceId: string,
+  deviceAltId: string | undefined,
+  headers: HeadersInit,
+): Promise<DenodlSoilMetadata> {
+  const cacheKey = `${deviceId}:${deviceAltId ?? ''}`
+  const cached = soilMetadataCache.get(cacheKey)
+  if (cached && cached.expiresAt > Date.now()) return cached.value
+
+  const request = loadDenodlSoilMetadata(deviceId, deviceAltId, headers)
+  const cacheEntry = { expiresAt: Date.now() + 30_000, value: request }
+  soilMetadataCache.set(cacheKey, cacheEntry)
+  void request.then(
+    (metadata) => {
+      const hasDenodlReference = metadata.statusCriteria.source === 'denodl' || metadata.soilProfile !== undefined || metadata.curveMeasures !== undefined
+      if (soilMetadataCache.get(cacheKey) === cacheEntry) {
+        cacheEntry.expiresAt = Date.now() + (hasDenodlReference ? 10 * 60_000 : 30_000)
+      }
+    },
+    () => {
+      if (soilMetadataCache.get(cacheKey) === cacheEntry) cacheEntry.expiresAt = Date.now() + 30_000
+    },
+  )
+  return request
+}
+
+async function loadDenodlSoilMetadata(
+  deviceId: string,
+  deviceAltId: string | undefined,
+  headers: HeadersInit,
+): Promise<DenodlSoilMetadata> {
+  const requestOptions: RequestInit = { headers, cache: 'no-store', signal: AbortSignal.timeout(3500) }
+  const [criteriaResponse, treeResponse, curveResponse] = await Promise.all([
+    fetch(new URL(`/dapi/v2/nodeStatusCriterias/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL), requestOptions).catch(() => null),
+    fetch(new URL('/dapi/v2/tree', DENODL_BASE_URL), requestOptions).catch(() => null),
+    fetch(new URL(`/dapi/v2/hydroballCurveMeasures/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL), requestOptions).catch(() => null),
+  ])
+  const [criteriaPayload, treePayload, curvePayload] = await Promise.all([
+    criteriaResponse?.ok ? criteriaResponse.json().catch(() => null) : Promise.resolve(null),
+    treeResponse?.ok ? treeResponse.json().catch(() => null) : Promise.resolve(null),
+    curveResponse?.ok ? curveResponse.json().catch(() => null) : Promise.resolve(null),
+  ])
+  const cropNodeId = treePayload ? findCropNodeId(treePayload, deviceId, deviceAltId) : undefined
+  const soilResponse = cropNodeId
+    ? await fetch(new URL(`/dapi/v2/cropSoilTexture/${encodeURIComponent(cropNodeId)}?unitSystem=1`, DENODL_BASE_URL), requestOptions).catch(() => null)
+    : null
+  const soilPayload = soilResponse?.ok ? await soilResponse.json().catch(() => null) : null
+  const soilProfile = soilPayload ? normalizeSoilProfile(soilPayload) : undefined
+  const curveMeasures = normalizeCurveMeasures(curvePayload)
+  const resolvedCurveMeasures = curveMeasures.length ? curveMeasures : soilProfile?.curveMeasures
+
+  return {
+    statusCriteria: criteriaPayload ? normalizeStatusCriteria(criteriaPayload) : { source: 'fallback', ranges: EMPTY_RANGES },
+    ...(soilProfile ? { soilProfile } : {}),
+    ...(resolvedCurveMeasures?.length ? { curveMeasures: resolvedCurveMeasures } : {}),
+  }
+}
+
 export function demoDenodlSnapshot(): DenodlSnapshot {
   return { source: 'demo', series: {}, coordinates: null, statusCriteria: { source: 'fallback', ranges: EMPTY_RANGES } }
 }
 
-export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: string, selectedDeviceId?: string, selectedDeviceAltId?: string): Promise<DenodlSnapshot> {
+export async function fetchDenodlSoilMetadata(deviceId: string, deviceAltId?: string): Promise<DenodlSoilMetadata> {
+  const apiKey = process.env.DENODL_API_KEY?.trim()
+  if (!apiKey || !deviceId) return { statusCriteria: { source: 'fallback', ranges: EMPTY_RANGES } }
+
+  const headers = { Accept: 'application/json', Authorization: `Bearer ${apiKey}` }
+  return getDenodlSoilMetadata(deviceId, deviceAltId, headers)
+}
+
+export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: string, selectedDeviceId?: string): Promise<DenodlSnapshot> {
   const apiKey = process.env.DENODL_API_KEY?.trim()
   const deviceId = selectedDeviceId?.trim() || process.env.DENODL_DEVICE_ID?.trim()
-  // DENODL metadata endpoints use the selected device/node ID. A fixed
-  // environment value would return the first probe's metadata for every probe.
   if (!apiKey || !deviceId) return demoDenodlSnapshot()
 
   const headers = { Accept: 'application/json', Authorization: `Bearer ${apiKey}` }
@@ -365,38 +431,19 @@ export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: stri
   const dataUrl = new URL(`/dapi/v2/data/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL)
   dataUrl.search = new URLSearchParams({ datetimeFrom, datetimeTo }).toString()
 
-  const [dataResult, geometryResult, criteriaResult, treeResult, curveResult] = await Promise.allSettled([
+  const [dataResult, geometryResult] = await Promise.allSettled([
     fetch(dataUrl, requestOptions),
     fetch(new URL(`/dapi/v2/geom/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL), requestOptions),
-    fetch(new URL(`/dapi/v2/nodeStatusCriterias/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL), requestOptions),
-    fetch(new URL('/dapi/v2/tree', DENODL_BASE_URL), requestOptions),
-    fetch(new URL(`/dapi/v2/hydroballCurveMeasures/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL), requestOptions),
   ])
-
   const dataResponse = dataResult.status === 'fulfilled' ? dataResult.value : null
   const geometryResponse = geometryResult.status === 'fulfilled' ? geometryResult.value : null
-  const criteriaResponse = criteriaResult.status === 'fulfilled' ? criteriaResult.value : null
-  const treeResponse = treeResult.status === 'fulfilled' ? treeResult.value : null
-  const curveResponse = curveResult.status === 'fulfilled' ? curveResult.value : null
-  const [dataPayload, geometryPayload, criteriaPayload, treePayload, curvePayload] = await Promise.all([
+  const [dataPayload, geometryPayload] = await Promise.all([
     dataResponse?.ok ? dataResponse.json().catch(() => null) : Promise.resolve(null),
     geometryResponse?.ok ? geometryResponse.json().catch(() => null) : Promise.resolve(null),
-    criteriaResponse?.ok ? criteriaResponse.json().catch(() => null) : Promise.resolve(null),
-    treeResponse?.ok ? treeResponse.json().catch(() => null) : Promise.resolve(null),
-    curveResponse?.ok ? curveResponse.json().catch(() => null) : Promise.resolve(null),
   ])
-  const cropNodeId = treePayload ? findCropNodeId(treePayload, deviceId, selectedDeviceAltId) : undefined
-  const soilResponse = cropNodeId
-    ? await fetch(new URL(`/dapi/v2/cropSoilTexture/${encodeURIComponent(cropNodeId)}?unitSystem=1`, DENODL_BASE_URL), requestOptions).catch(() => null)
-    : null
-  const soilPayload = soilResponse?.ok ? await soilResponse.json().catch(() => null) : null
 
   const coordinates = extractDenodlCoordinates(dataPayload) ?? extractDenodlCoordinates(geometryPayload)
-  const statusCriteria = criteriaPayload ? normalizeStatusCriteria(criteriaPayload) : { source: 'fallback' as const, ranges: EMPTY_RANGES }
   const series = dataPayload ? normalizeDenodlSeries(dataPayload) : {}
-  const soilProfile = soilPayload ? normalizeSoilProfile(soilPayload) : undefined
-  const curveMeasures = normalizeCurveMeasures(curvePayload)
-  const resolvedCurveMeasures = curveMeasures.length ? curveMeasures : soilProfile?.curveMeasures
   const hasData = Object.values(series).some((readings) => readings && readings.length > 0)
 
   return {
@@ -404,8 +451,6 @@ export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: stri
     series: hasData ? series : {},
     coordinates,
     ...(coordinates ? { coordinateSource: 'denodl' as const } : {}),
-    ...(soilProfile ? { soilProfile } : {}),
-    ...(resolvedCurveMeasures?.length ? { curveMeasures: resolvedCurveMeasures } : {}),
-    statusCriteria,
+    statusCriteria: { source: 'fallback', ranges: EMPTY_RANGES },
   }
 }

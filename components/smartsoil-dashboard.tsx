@@ -3,8 +3,8 @@
 import { useMemo, useState } from 'react'
 import useSWR from 'swr'
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Activity, Bell, Check, ChevronDown, Cloud, CloudRain, Droplets, Leaf, MapPin, Menu, MoreHorizontal, Radio, Thermometer, Wind, Zap, ChevronLeft, ChevronRight } from 'lucide-react'
-import { createDenodlHydroBallSource, createOpenMeteoForecastSource, demoWeatherForecast, hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type HydroBallProbe, type WeatherDay } from '@/lib/smartsoil-data'
+import { Activity, AlertTriangle, Bell, Check, ChevronDown, Cloud, CloudRain, Droplets, Leaf, MapPin, Menu, MoreHorizontal, Radio, Thermometer, Wind, Zap, ChevronLeft, ChevronRight } from 'lucide-react'
+import { createDenodlHydroBallSource, createOpenMeteoForecastSource, demoWeatherForecast, hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSoilMetadata, type HydroBallProbe, type WeatherDay } from '@/lib/smartsoil-data'
 import { AiForecastView, IrrigationPlanView, ParcelsView, ReportsView, WeatherView } from '@/components/dashboard-views'
 import type { AiForecastResult } from '@/lib/ai-forecast'
 import { AgronomicChat } from '@/components/agronomic-chat'
@@ -14,39 +14,46 @@ function DecisionKpi({ icon: Icon, label, value, unit, detail, tone = 'green' }:
 
 type MetricScale = { domain: [number, number]; ticks: number[] }
 
-function interpolateCurve(
+function observedTensionRange(
   curve: Array<{ moisture: number; tension: number }>,
-  value: number,
-  axis: 'moisture' | 'tension',
-): number | undefined {
-  const points = [...curve].sort((left, right) => left[axis] - right[axis])
-  if (!points.length) return undefined
-  if (value <= points[0][axis]) return points[0][axis === 'moisture' ? 'tension' : 'moisture']
-  const last = points[points.length - 1]
-  if (value >= last[axis]) return last[axis === 'moisture' ? 'tension' : 'moisture']
-  for (let index = 1; index < points.length; index += 1) {
-    const lower = points[index - 1]
-    const upper = points[index]
-    if (value > upper[axis]) continue
-    const span = upper[axis] - lower[axis]
-    if (span === 0) return upper[axis === 'moisture' ? 'tension' : 'moisture']
-    const lowerResult = lower[axis === 'moisture' ? 'tension' : 'moisture']
-    const upperResult = upper[axis === 'moisture' ? 'tension' : 'moisture']
-    return lowerResult + ((value - lower[axis]) / span) * (upperResult - lowerResult)
-  }
-  return undefined
+  moistureRange: [number, number],
+): [number, number] | undefined {
+  const values = curve
+    .filter((point) => point.moisture >= moistureRange[0] && point.moisture <= moistureRange[1] && Number.isFinite(point.tension))
+    .map((point) => point.tension)
+    .sort((left, right) => left - right)
+  if (values.length < 3) return undefined
+  const quantile = (fraction: number) => values[Math.round((values.length - 1) * fraction)]
+  const range: [number, number] = [quantile(0.1), quantile(0.9)]
+  return range[0] < range[1] ? [Number(range[0].toFixed(2)), Number(range[1].toFixed(2))] : undefined
 }
 
-function curveRange(
-  curve: Array<{ moisture: number; tension: number }>,
-  range: [number, number],
-  axis: 'moisture' | 'tension',
-): [number, number] | undefined {
-  if (curve.length < 2) return undefined
-  const first = interpolateCurve(curve, range[0], axis)
-  const second = interpolateCurve(curve, range[1], axis)
-  if (first === undefined || second === undefined || !Number.isFinite(first) || !Number.isFinite(second)) return undefined
-  return [Math.min(first, second), Math.max(first, second)]
+function adaptiveMetricScale(
+  baseScale: MetricScale,
+  metric: DenodlMeasurementKey,
+  observedValues: number[],
+  reference: { min: number; max: number },
+): MetricScale {
+  const values = [...observedValues, reference.min, reference.max].filter(Number.isFinite)
+  if (values.length < 2) return baseScale
+  let minimum = Math.min(...values)
+  let maximum = Math.max(...values)
+  const baseSpan = baseScale.domain[1] - baseScale.domain[0]
+  const observedSpan = maximum - minimum
+  if (observedSpan >= baseSpan * 0.4) return baseScale
+
+  const padding = Math.max(observedSpan * 0.12, baseSpan * 0.005)
+  minimum -= padding
+  maximum += padding
+  if (metric !== 'temperatura_suelo') minimum = Math.max(0, minimum)
+  const roughStep = (maximum - minimum) / 5
+  const magnitude = 10 ** Math.floor(Math.log10(roughStep))
+  const normalizedStep = roughStep / magnitude
+  const step = (normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 5 ? 5 : 10) * magnitude
+  const domain: [number, number] = [Math.floor(minimum / step) * step, Math.ceil(maximum / step) * step]
+  const ticks: number[] = []
+  for (let tick = domain[0]; tick <= domain[1] + step / 100; tick += step) ticks.push(Number(tick.toPrecision(10)))
+  return { domain, ticks }
 }
 
 const metricScales: Record<DenodlMeasurementKey, MetricScale> = {
@@ -77,6 +84,19 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
     ['hydroball-snapshot', selectedProbeId],
     () => hydroBallSource.getSnapshot(selectedProbeId),
     { refreshInterval: 60_000, revalidateOnFocus: true },
+  )
+  const { data: soilMetadata } = useSWR<DenodlSoilMetadata>(
+    ['hydroball-soil-metadata', selectedProbeId],
+    async () => {
+      const response = await fetch(`/api/hydroball/metadata?probeId=${encodeURIComponent(selectedProbeId)}`, { cache: 'no-store' })
+      if (!response.ok) throw new Error('No se pudieron cargar los parámetros de suelo.')
+      return response.json()
+    },
+    { refreshInterval: 10 * 60_000, revalidateOnFocus: true },
+  )
+  const soilSnapshot = useMemo(
+    () => hydroBallData ? { ...hydroBallData, ...(soilMetadata ?? {}) } : undefined,
+    [hydroBallData, soilMetadata],
   )
   const historyWindow = useMemo(() => {
     const end = new Date(Date.now() - historyOffset * 7 * 86400000)
@@ -141,12 +161,12 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
   const isTomato = selectedProbe.crop.toLowerCase().includes('tomate')
   const isCherry = selectedProbe.crop.toLowerCase().includes('cerezo')
   const defaultMoistureThreshold = isTomato ? 22 : isCherry ? 18 : 20
-  const cropThreshold = hydroBallData?.soilProfile?.refillPoint ?? defaultMoistureThreshold
+  const cropThreshold = soilSnapshot?.soilProfile?.refillPoint ?? defaultMoistureThreshold
   const cropThresholds = {
-    saturation: hydroBallData?.soilProfile?.saturation ?? 46,
-    fieldCapacity: hydroBallData?.soilProfile?.fieldCapacity ?? (isCherry ? 29 : 31),
-    recharge: hydroBallData?.soilProfile?.refillPoint ?? cropThreshold + 3,
-    wilting: hydroBallData?.soilProfile?.wiltingPoint ?? (isCherry ? 13 : 15),
+    saturation: soilSnapshot?.soilProfile?.saturation ?? 46,
+    fieldCapacity: soilSnapshot?.soilProfile?.fieldCapacity ?? (isCherry ? 29 : 31),
+    recharge: soilSnapshot?.soilProfile?.refillPoint ?? cropThreshold + 3,
+    wilting: soilSnapshot?.soilProfile?.wiltingPoint ?? (isCherry ? 13 : 15),
     tension: isTomato ? [10, 30] : isCherry ? [15, 35] : [10, 35],
     soilTemperature: isTomato ? [18, 30] : isCherry ? [15, 26] : [15, 28],
     conductivity: isCherry ? [0, 2] : [0, 2.5],
@@ -180,7 +200,6 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
   const selectedMetric = { ...(metricOptions.find((metric) => metric.key === activeMetric) ?? metricOptions[0]), color: '#187f91' }
   const secondaryOption = compareEnabled ? metricOptions.find((metric) => metric.key === compareMetric && metric.key !== activeMetric) : undefined
   const secondaryMetric = secondaryOption ? { ...secondaryOption, color: '#a45570' } : undefined
-  const primaryScale = metricScales[activeMetric]
   const secondaryScale = secondaryMetric ? metricScales[secondaryMetric.key] : undefined
   const historyData = useMemo(() => {
     const result = new Map<number, { timestamp: number; label: string; primary?: number; secondary?: number }>()
@@ -214,21 +233,19 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
         : activeMetric === 'conductividad_aparente'
           ? { min: cropThresholds.conductivity[0], max: cropThresholds.conductivity[1], label: 'Buena conductividad' }
         : { min: 0, max: 4, label: 'Rango orientativo de conductividad de poro' }
-  const curve = hydroBallData?.curveMeasures ?? []
-  const soilMoistureRange = hydroBallData?.soilProfile?.refillPoint !== undefined && hydroBallData.soilProfile.fieldCapacity !== undefined
-    ? [hydroBallData.soilProfile.refillPoint, hydroBallData.soilProfile.fieldCapacity] as [number, number]
+  const curve = soilSnapshot?.curveMeasures ?? []
+  const soilMoistureRange = soilSnapshot?.soilProfile?.refillPoint !== undefined && soilSnapshot.soilProfile.fieldCapacity !== undefined
+    ? [soilSnapshot.soilProfile.refillPoint, soilSnapshot.soilProfile.fieldCapacity] as [number, number]
     : undefined
-  const moistureRangeFromCurve = curveRange(curve, cropThresholds.tension as [number, number], 'tension')
-  const tensionRangeFromCurve = curveRange(curve, soilMoistureRange ?? [cropThresholds.recharge, cropThresholds.fieldCapacity], 'moisture')
+  const operationalMoistureRange = soilMoistureRange ?? [cropThresholds.recharge, cropThresholds.fieldCapacity] as [number, number]
+  const tensionRangeFromCurve = observedTensionRange(curve, operationalMoistureRange)
   const textureReference = activeMetric === 'humedad_volumetrica' && soilMoistureRange
     ? { min: soilMoistureRange[0], max: soilMoistureRange[1], label: 'Zona óptima de humedad · textura DENODL', source: 'soil' as const }
-    : activeMetric === 'humedad_volumetrica' && moistureRangeFromCurve
-      ? { min: moistureRangeFromCurve[0], max: moistureRangeFromCurve[1], label: 'Zona óptima de humedad · curva DENODL', source: 'denodl' as const }
-      : activeMetric === 'tension_hidrica' && tensionRangeFromCurve
+    : activeMetric === 'tension_hidrica' && tensionRangeFromCurve
         ? { min: tensionRangeFromCurve[0], max: tensionRangeFromCurve[1], label: 'Buena tensión hídrica · curva DENODL', source: 'denodl' as const }
         : undefined
-  const denodlMetricRanges = hydroBallData?.statusCriteria.source === 'denodl'
-    ? hydroBallData.statusCriteria.ranges[activeMetric] ?? []
+  const denodlMetricRanges = soilSnapshot?.statusCriteria.source === 'denodl'
+    ? soilSnapshot.statusCriteria.ranges[activeMetric] ?? []
     : []
   const isValidRange = (range: { min?: number; max?: number }) =>
     Number.isFinite(range.min) && Number.isFinite(range.max) && range.max! > range.min!
@@ -240,6 +257,12 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
   const metricReference = denodlPreferredRange
     ? { min: denodlPreferredRange.min!, max: denodlPreferredRange.max!, label: `${denodlPreferredRange.status} · DENODL`, source: 'denodl' as const }
     : textureReference ?? { ...defaultMetricReference, source: 'crop' as const }
+  const primaryScale = adaptiveMetricScale(
+    metricScales[activeMetric],
+    activeMetric,
+    historyData.flatMap((point) => point.primary === undefined ? [] : [point.primary]),
+    metricReference,
+  )
   const metricLastTimestamp = hydroBallData?.series[activeMetric]?.at(-1)?.timestamp
   const historyTick = (timestamp: number) => new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short' }).format(new Date(timestamp))
   const historyRangeLabel = `${new Date(historyWindow.from).toLocaleDateString('es-ES')} – ${new Date(historyWindow.to).toLocaleDateString('es-ES')}`
@@ -289,14 +312,14 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
           <aside className="panel history-panel"><div className="history-heading"><div><div className="section-kicker">ESTADÍSTICAS DE PARCELA</div><h2>{selectedMetric.label}</h2><p>Última lectura: {metricLastTimestamp ? new Date(metricLastTimestamp).toLocaleString('es-ES') : 'sin dato reciente'} · {selectedProbe.plot}</p></div><span className="metric-unit-pill">{selectedMetric.unit}</span></div>
             <div className="interactive-metrics">{metricOptions.map(({ key, label, unit, Icon }) => { const primary = activeMetric === key; const comparison = Boolean(secondaryMetric && secondaryMetric.key === key); const cardClass = primary ? "metric-primary" : comparison ? "metric-comparison" : ""; return <div key={key} className={"interactive-metric " + cardClass}><button type="button" className="metric-primary-point" aria-label={primary ? "M\u00e9trica principal: " + label : "Usar " + label + " como m\u00e9trica principal"} aria-pressed={primary} title={primary ? "M\u00e9trica principal - eje izquierdo" : "Hacer principal - eje izquierdo"} onClick={() => selectPrimaryMetric(key)}><i className="metric-radio" aria-hidden="true"/></button><button type="button" className="metric-card-toggle" aria-pressed={primary || comparison} aria-label={(comparison ? "Quitar comparaci\u00f3n de " : "Comparar ") + label} onClick={() => toggleComparisonMetric(key)}><Icon size={18}/><span>{label}</span><strong>{latestReading(key)?.toFixed(2) ?? '\u2014'} <small>{unit}</small></strong></button></div>})}</div>
             <div className="history-controls"><label className="history-period">Periodo<select value={historyDays} onChange={(event) => {setHistoryDays(Number(event.target.value));setHistoryOffset(0)}}><option value={7}>Últimos 7 días</option><option value={14}>Últimos 14 días</option><option value={30}>Últimos 30 días</option></select></label><span className="history-date-range">{historyRangeLabel}</span><div className="history-arrows"><button aria-label="Periodo anterior" onClick={() => setHistoryOffset((offset) => offset + 1)}><ChevronLeft size={15}/></button><button aria-label="Periodo siguiente" disabled={historyOffset === 0} onClick={() => setHistoryOffset((offset) => Math.max(0, offset - 1))}><ChevronRight size={15}/></button></div></div>
-            <div className="history-chart"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={historyData} margin={{ top: 18, right: 28, left: 28, bottom: 20 }}><defs><linearGradient id="historyPrimaryFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={selectedMetric.color} stopOpacity={0.19}/><stop offset="100%" stopColor={selectedMetric.color} stopOpacity={0.015}/></linearGradient></defs><CartesianGrid vertical={false} stroke="#e9efe9" strokeDasharray="3 5"/><XAxis type="number" dataKey="timestamp" domain={['dataMin','dataMax']} tickFormatter={historyTick} tick={{fill:'#69796e',fontSize:9}} axisLine={false} tickLine={false} minTickGap={30} allowDataOverflow={false} label={{ value: 'Fecha', position: 'insideBottom', offset: -12, fill: '#69796e', fontSize: 10 }}/><YAxis yAxisId="primary" domain={primaryScale.domain} ticks={primaryScale.ticks} tick={{fill:'#69796e',fontSize:9}} axisLine={false} tickLine={false} width={58} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${selectedMetric.label} (${selectedMetric.unit})`, angle: -90, position: 'insideLeft', fill: selectedMetric.color, fontSize: 10 }}/>{secondaryMetric && <YAxis yAxisId="secondary" orientation="right" domain={secondaryScale?.domain ?? [0, 1]} ticks={secondaryScale?.ticks} tick={{fill:secondaryMetric.color,fontSize:9}} axisLine={false} tickLine={false} width={60} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${secondaryMetric.label} (${secondaryMetric.unit})`, angle: 90, position: 'insideRight', fill: secondaryMetric.color, fontSize: 10 }}/>}<Tooltip labelFormatter={(value) => new Date(Number(value)).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })} formatter={(value, name) => { const metric = String(name) === selectedMetric.label ? selectedMetric : secondaryMetric; return [`${Number(value).toFixed(2)} ${metric?.unit ?? ''}`, name] }}/><ReferenceArea yAxisId="primary" y1={metricReference.min} y2={metricReference.max} fill="#62a77b" fillOpacity={0.14} strokeOpacity={0}/><Area yAxisId="primary" type="monotone" dataKey="primary" name={selectedMetric.label} stroke={selectedMetric.color} strokeWidth={2.7} fill="url(#historyPrimaryFill)" dot={false} activeDot={{r:4}} connectNulls/><Line yAxisId="secondary" type="monotone" dataKey="secondary" name={secondaryMetric?.label ?? ''} stroke={secondaryMetric?.color ?? 'transparent'} strokeWidth={2.3} dot={false} activeDot={{r:4}} connectNulls/></ComposedChart></ResponsiveContainer>{historyLoading && <span className="history-loading">Actualizando…</span>}</div><div className="history-note">{historyData.length ? historyData.length + ' lecturas reales disponibles; escala en ' + selectedMetric.unit + (secondaryMetric ? ' y ' + secondaryMetric.unit : '') : 'Sin lecturas DENODL en el periodo seleccionado.'}</div><div className="chart-variable-legend"><span><i style={{background:selectedMetric.color}}/>{selectedMetric.label} (eje izquierdo)</span>{secondaryMetric && <span><i style={{background:secondaryMetric.color}}/>{secondaryMetric.label} (eje derecho)</span>}</div><div className="reference-legend"><span><i className="legend-optimal"/>{metricReference.label} {'\u00b7'} {metricReference.min}-{metricReference.max} {selectedMetric.unit}</span></div><p className="reference-source-note">{metricReference.source === 'denodl' ? 'Rango favorable configurado o derivado de la curva real de DENODL.' : metricReference.source === 'soil' ? `Parámetros de textura configurados en DENODL${hydroBallData?.soilProfile?.name ? ` · ${hydroBallData.soilProfile.name}` : ''}.` : selectedProbe.crop.toLowerCase().includes('especificar') ? 'Referencia agronómica general; no hay rango favorable configurado en DENODL para esta métrica.' : `Estimación agronómica para ${selectedProbe.crop}; no hay rango favorable configurado en DENODL para esta métrica.`}</p>
-            <div className="advice-summary field-advice"><span className="summary-icon"><Check size={15}/></span><p><strong>{irrigationDecision}:</strong> {adviceSummary} {projectedMoisture == null ? '' : `Proyección IA: ${projectedMoisture.toFixed(1)}% a 72 h.`}</p></div><div className="mini-weather"><CloudRain size={15}/><span>{forecastRain.toFixed(1)} mm lluvia · ET₀ máx. {peakEt.toFixed(1)} mm/día</span></div><div className="weather-source"><Wind size={13}/>{weatherStatus}</div></aside>
+            <div className="history-chart"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={historyData} margin={{ top: 18, right: 28, left: 28, bottom: 20 }}><defs><linearGradient id="historyPrimaryFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={selectedMetric.color} stopOpacity={0.19}/><stop offset="100%" stopColor={selectedMetric.color} stopOpacity={0.015}/></linearGradient></defs><CartesianGrid vertical={false} stroke="#e9efe9" strokeDasharray="3 5"/><XAxis type="number" dataKey="timestamp" domain={['dataMin','dataMax']} tickFormatter={historyTick} tick={{fill:'#69796e',fontSize:9}} axisLine={false} tickLine={false} minTickGap={30} allowDataOverflow={false} label={{ value: 'Fecha', position: 'insideBottom', offset: -12, fill: '#69796e', fontSize: 10 }}/><YAxis yAxisId="primary" domain={primaryScale.domain} ticks={primaryScale.ticks} tick={{fill:'#69796e',fontSize:9}} axisLine={false} tickLine={false} width={58} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${selectedMetric.label} (${selectedMetric.unit})`, angle: -90, position: 'insideLeft', fill: selectedMetric.color, fontSize: 10 }}/>{secondaryMetric && <YAxis yAxisId="secondary" orientation="right" domain={secondaryScale?.domain ?? [0, 1]} ticks={secondaryScale?.ticks} tick={{fill:secondaryMetric.color,fontSize:9}} axisLine={false} tickLine={false} width={60} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${secondaryMetric.label} (${secondaryMetric.unit})`, angle: 90, position: 'insideRight', fill: secondaryMetric.color, fontSize: 10 }}/>}<Tooltip labelFormatter={(value) => new Date(Number(value)).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })} formatter={(value, name) => { const metric = String(name) === selectedMetric.label ? selectedMetric : secondaryMetric; return [`${Number(value).toFixed(2)} ${metric?.unit ?? ''}`, name] }}/><ReferenceArea yAxisId="primary" y1={metricReference.min} y2={metricReference.max} fill="#62a77b" fillOpacity={0.22} strokeOpacity={0} ifOverflow="hidden"/><Area yAxisId="primary" type="monotone" dataKey="primary" name={selectedMetric.label} stroke={selectedMetric.color} strokeWidth={2.7} fill="url(#historyPrimaryFill)" dot={false} activeDot={{r:4}} connectNulls/><Line yAxisId="secondary" type="monotone" dataKey="secondary" name={secondaryMetric?.label ?? ''} stroke={secondaryMetric?.color ?? 'transparent'} strokeWidth={2.3} dot={false} activeDot={{r:4}} connectNulls/></ComposedChart></ResponsiveContainer>{historyLoading && <span className="history-loading">Actualizando…</span>}</div><div className="history-note">{historyData.length ? historyData.length + ' lecturas reales disponibles; escala en ' + selectedMetric.unit + (secondaryMetric ? ' y ' + secondaryMetric.unit : '') : 'Sin lecturas DENODL en el periodo seleccionado.'}</div><div className="chart-variable-legend"><span><i style={{background:selectedMetric.color}}/>{selectedMetric.label} (eje izquierdo)</span>{secondaryMetric && <span><i style={{background:secondaryMetric.color}}/>{secondaryMetric.label} (eje derecho)</span>}</div><div className="reference-legend"><span><i className="legend-optimal"/>{metricReference.label} {'\u00b7'} {metricReference.min}-{metricReference.max} {selectedMetric.unit}</span></div><p className="reference-source-note">{metricReference.source === 'denodl' ? 'Rango favorable configurado o derivado de la curva real de DENODL.' : metricReference.source === 'soil' ? `Parámetros de textura configurados en DENODL${hydroBallData?.soilProfile?.name ? ` · ${hydroBallData.soilProfile.name}` : ''}.` : selectedProbe.crop.toLowerCase().includes('especificar') ? 'Referencia agronómica general; no hay rango favorable configurado en DENODL para esta métrica.' : `Estimación agronómica para ${selectedProbe.crop}; no hay rango favorable configurado en DENODL para esta métrica.`}</p>
+            {activeMetric === 'conductividad_poro' && <div className="pore-conductivity-note" role="note"><AlertTriangle size={15} aria-hidden="true"/><span>Esta medida se calculará solamente cuando la Tensión Hídrica esté entre 12 kPa y 160 kPa.</span></div>}<div className="advice-summary field-advice"><span className="summary-icon"><Check size={15}/></span><p><strong>{irrigationDecision}:</strong> {adviceSummary} {projectedMoisture == null ? '' : `Proyección IA: ${projectedMoisture.toFixed(1)}% a 72 h.`}</p></div><div className="mini-weather"><CloudRain size={15}/><span>{forecastRain.toFixed(1)} mm lluvia · ET₀ máx. {peakEt.toFixed(1)} mm/día</span></div><div className="weather-source"><Wind size={13}/>{weatherStatus}</div></aside>
         </section>
         <footer className="page-footer"><span><span className="footer-dot" /> Sensores sincronizados correctamente</span><span>Datos <i>·</i> {hydroBallData?.source === 'denodl' ? 'DENODL en directo' : 'datos demo'} <i>·</i> {weatherStatus}</span></footer>
         </>}
         {activeView === 'riego' && <IrrigationPlanView probe={selectedProbe} snapshot={hydroBallData} forecast={weatherForecast} agronomy={aiForecast} recommendations={recommendations}/ >}
         {activeView === 'tiempo' && <WeatherView forecast={weatherForecast} loading={weatherLoading} probe={selectedProbe} moisture={moisture} tension={tension}/>}
-        {activeView === 'parcelas' && <ParcelsView probe={selectedProbe} snapshot={hydroBallData} loading={!hydroBallData && !hydroBallError} forecast={weatherForecast}/>}
+        {activeView === 'parcelas' && <ParcelsView probe={selectedProbe} snapshot={soilSnapshot} loading={!hydroBallData && !hydroBallError} forecast={weatherForecast}/>}
         {activeView === 'informes' && <ReportsView probes={probeOptions} snapshots={allProbeData ?? []} selectedProbe={selectedProbe} recommendations={recommendations}/>}
       </div>
       <AgronomicChat probe={selectedProbe}/>

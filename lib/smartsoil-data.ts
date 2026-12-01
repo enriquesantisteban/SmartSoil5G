@@ -79,6 +79,7 @@ export type DenodlSnapshot = {
     ranges: Partial<Record<DenodlMeasurementKey, DenodlStatusRange[]>>
   }
 }
+export type DenodlSoilMetadata = Pick<DenodlSnapshot, 'statusCriteria' | 'soilProfile' | 'curveMeasures'>
 
 export function resolveProbeCoordinates(probe: HydroBallProbe, snapshot?: DenodlSnapshot) {
   const live = snapshot?.coordinates
