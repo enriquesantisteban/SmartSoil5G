@@ -94,12 +94,15 @@ export function createAiForecast(input: {
 
   const target = threshold + 5
   const rainCredit = weather.slice(0, 2).reduce((sum, day) => sum + day.rain * effectiveRain, 0)
-  const waterLitresPerM2 = measuredMoisture === null ? 0 : Number(Math.max(0, (target - measuredMoisture) * 3 - rainCredit).toFixed(1))
+  const measuredTension = snapshot.series.tension_hidrica?.at(-1)?.value ?? null
+  const forecastStressSoon = projection.some((point, index) => index < 2 && point.kind === 'forecast' && point.lower !== null && point.lower <= threshold)
+  const irrigationNeeded = measuredMoisture !== null && (measuredMoisture < threshold || (measuredTension !== null && measuredTension >= 50) || forecastStressSoon)
+  const waterLitresPerM2 = !irrigationNeeded || measuredMoisture === null ? 0 : Number(Math.max(0, (target - measuredMoisture) * 3 - rainCredit).toFixed(1))
   const recommendation = measuredMoisture === null
     ? { text: 'No programes un riego automático hasta recibir una lectura de humedad; valida el sensor y revisa la previsión.', waterLitresPerM2: 0, reason: 'No hay humedad medida para esta sonda.' }
     : waterLitresPerM2 > 0
-      ? { text: `Valora aplicar ${waterLitresPerM2} L/m² en las próximas 24 h y vuelve a comprobar la sonda después del riego.`, waterLitresPerM2, reason: `Se estima una reposición hasta ${target}% VWC, descontando el 55% de la lluvia prevista a 48 h. Conversión orientativa para 30 cm de raíz: 1 punto VWC ≈ 3 L/m².` }
-      : { text: 'No se recomienda regar de inmediato; revisa la evolución y aprovecha la lluvia prevista.', waterLitresPerM2: 0, reason: 'La humedad medida está cerca del objetivo o la lluvia cubre el déficit estimado.' }
+      ? { text: `Valora aplicar ${waterLitresPerM2} L/m² y vuelve a comprobar la sonda después del riego.`, waterLitresPerM2, reason: `La humedad actual o la proyección a 48 h alcanza el umbral de ${threshold}% VWC${measuredTension !== null && measuredTension >= 50 ? ` y la tensión es elevada (${measuredTension.toFixed(1)} kPa)` : ''}. Se estima una reposición hasta ${target}% descontando el 55% de la lluvia a 48 h. Conversión orientativa para 30 cm de raíz: 1 punto VWC ≈ 3 L/m².` }
+      : { text: 'No hace falta regar ahora: la humedad se mantiene por encima del umbral y no se prevé que lo cruce en las próximas 48 h. Vuelve a medir mañana y ajusta según la tendencia y la lluvia.', waterLitresPerM2: 0, reason: `Humedad actual ${measuredMoisture?.toFixed(1)}% VWC frente al umbral de ${threshold}%; no se detecta déficit actual o próximo${measuredTension === null ? '' : ` y la tensión es ${measuredTension.toFixed(1)} kPa`}.` }
 
   return {
     probeId: probe.id, crop: probe.crop, source: historySufficient ? 'model' : 'fallback', historySufficient,

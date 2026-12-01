@@ -38,24 +38,31 @@ function summarize(readings: Array<{ timestamp: string | null; value: number }>)
 }
 
 function localAnswer(question: string, context: ChatContext) {
-  const q = question.toLocaleLowerCase('es')
+  const q = question.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   const moisture = context.metrics.humedad_volumetrica
   const tension = context.metrics.tension_hidrica
   const temperature = context.metrics.temperatura_suelo
   const conductivity = context.metrics.conductividad_aparente
   const moistureText = moisture.latest === null ? 'No hay lectura de humedad disponible' : `humedad actual ${moisture.latest.toFixed(1)}% VWC (umbral orientativo ${context.agronomy.threshold}%, tendencia ${moisture.trend})`
   const rainText = `${context.weather.next24hRain.toFixed(1)} mm en 24 h y ${context.weather.next72hRain.toFixed(1)} mm en 72 h`
+  const noRain = context.weather.next24hRain < 1 && context.weather.next72hRain < 2
+  const shouldIrrigate = moisture.latest !== null && (moisture.latest < context.agronomy.threshold || (tension.latest !== null && tension.latest >= 50))
+  const waterDecision = moisture.latest === null
+    ? 'No puedo confirmar un riego sin una lectura actual de humedad. Comprueba la lectura antes de programarlo.'
+    : shouldIrrigate
+      ? context.weather.next24hRain >= 4 ? 'La humedad ya está en zona de déficit. Valora un riego ajustado y revisa que la lluvia prevista no cubra parte de la necesidad.' : 'La lectura está por debajo del umbral de referencia; conviene planificar un riego ajustado y volver a medir después.'
+      : `Con estos datos no regaría ahora: la humedad está por encima del umbral (${context.agronomy.threshold}%)${moisture.trend === 'subiendo' ? ' y además viene subiendo' : ''}${tension.latest !== null ? `, con una tensión baja de ${tension.latest.toFixed(1)} kPa` : ''}. ${noRain ? 'Como apenas se espera lluvia, vuelve a comprobar la humedad mañana y riega si se acerca al umbral o la tendencia cambia.' : `Hay ${context.weather.next72hRain.toFixed(1)} mm previstos en 72 horas; espera a ver cuánto aporta la lluvia y vuelve a medir.`}`
   const answer = /lluvia|llover|precipit/.test(q)
     ? `Para ${context.parcel.plot}, Open-Meteo prevé ${rainText}. ${moistureText}. ${moisture.latest !== null && moisture.latest < context.agronomy.threshold ? 'La humedad ya está por debajo del umbral; no retrases una comprobación de riego solo por esa lluvia.' : context.weather.next24hRain >= 4 ? 'Si la humedad se mantiene por encima del umbral, espera a que pase la lluvia y vuelve a medir.' : 'La lluvia prevista es limitada; decide con la humedad del suelo y la demanda del cultivo.'}`
-    : /hist[oó]ric|evoluci[oó]n|tendencia|sube|baja/.test(q)
+      : /histor|evolucion|tendencia|sube|baja/.test(q)
       ? `En los últimos 7 días hay ${moisture.count} lecturas de humedad${moisture.average === null ? '' : `: media ${moisture.average.toFixed(1)}%, mínimo ${moisture.min!.toFixed(1)}% y máximo ${moisture.max!.toFixed(1)}%`}. La tendencia reciente está ${moisture.trend ?? 'sin determinar'}. ${tension.latest === null ? 'No hay serie de tensión hídrica suficiente.' : `La tensión actual es ${tension.latest.toFixed(1)} kPa.`}`
-      : /temperatura|calor|fr[ií]o|helada|estr[eé]s/.test(q)
+      : /temperatura|calor|frio|helada|estres/.test(q)
         ? `Para ${context.parcel.crop}, la temperatura actual del aire es ${context.weather.current?.temperature.toFixed(1) ?? 'no disponible'} °C y la humedad relativa ${context.weather.current?.humidity ?? 'no disponible'}%. ${temperature.latest === null ? 'No hay lectura actual de temperatura del suelo.' : `El suelo está a ${temperature.latest.toFixed(1)} °C.`} Revisa especialmente los máximos previstos y confirma el estado del cultivo en campo antes de tratar.`
         : /salin|conductiv|fertirrig/.test(q)
           ? conductivity.latest === null ? 'No hay lectura de conductividad aparente disponible en este periodo. No conviene inferir salinidad sin ese dato; revisa también la conductividad del agua y el drenaje.' : `La conductividad aparente actual es ${conductivity.latest.toFixed(2)} dS/m (media ${conductivity.average!.toFixed(2)}, rango ${conductivity.min!.toFixed(2)}–${conductivity.max!.toFixed(2)} dS/m). Interpreta el valor con el tipo de suelo y la calibración del equipo; evita cambiar la fertirrigación por una lectura aislada.`
           : moisture.latest === null
-            ? `No puedo confirmar si conviene regar en ${context.parcel.plot}: no hay lectura actual de humedad. Previsión: ${rainText}. Comprueba conectividad/lectura y verifica la humedad en campo antes de programar un riego.`
-            : `${context.parcel.plot} (${context.parcel.crop}): ${moistureText}. ${tension.latest === null ? 'No hay tensión hídrica actual.' : `Tensión: ${tension.latest.toFixed(1)} kPa.`} ${context.agronomy.recommendation.text} Previsión de lluvia: ${rainText}. ${context.agronomy.historySufficient ? `El histórico reciente contiene ${moisture.count} medidas.` : 'El histórico es insuficiente; esta recomendación es orientativa.'}`
+            ? `No puedo aconsejarte con seguridad si regar ${context.parcel.plot}: no ha llegado una lectura de humedad. Ahora se esperan ${rainText}. Comprueba la lectura y el suelo antes de programar el riego.`
+            : `${shouldIrrigate ? `Sí, conviene valorar un riego para ${context.parcel.plot}` : `Yo esperaría antes de regar en ${context.parcel.plot}`}. La humedad está en ${moisture.latest.toFixed(1)}% VWC frente al umbral orientativo de ${context.agronomy.threshold}%${moisture.trend === 'subiendo' ? ' y va al alza' : moisture.trend === 'bajando' ? ' y va bajando' : ''}${tension.latest === null ? '' : `; la tensión es ${tension.latest.toFixed(1)} kPa`}. ${context.weather.next72hRain >= 2 ? `Se esperan ${rainText}, así que revisa cuánto aporta la lluvia antes de ajustar el turno.` : `No se espera lluvia relevante (${rainText}); vuelve a medir mañana y riega si la humedad se acerca al umbral o la tensión aumenta.`} ${context.agronomy.historySufficient ? `La tendencia se calcula con ${moisture.count} lecturas recientes.` : 'Hay poco histórico y la recomendación es orientativa.'}`
   const dataWarnings = [moisture.count < 3 ? 'El histórico de humedad es limitado.' : null, context.source.weather !== 'Open-Meteo' ? 'La meteorología procede del fallback local.' : null].filter(Boolean)
   return `${answer}${dataWarnings.length ? `\n\nNota de datos: ${dataWarnings.join(' ')}` : ''}`
 }
@@ -80,20 +87,29 @@ async function generateWithOpenAi(apiKey: string, question: string, history: Cha
 }
 
 async function generateWithGemini(apiKey: string, question: string, history: ChatMessage[], context: ChatContext) {
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash'
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, signal: AbortSignal.timeout(15_000),
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: `Eres un asistente agronómico prudente para agricultores en España. Responde en español claro y directo, usa solo los datos del contexto, cita cifras y unidades, distingue medición de estimación, avisa si faltan datos y nunca inventes. Da consejos accionables. Contexto estructurado actual (fuente de verdad): ${JSON.stringify(context)}` }] },
-      contents: [...history.slice(-8).map((item) => ({ role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: item.content }] })), { role: 'user', parts: [{ text: question }] }],
-      generationConfig: { temperature: 0.25, maxOutputTokens: 500 },
-    }),
-  })
-  if (!response.ok) throw new Error('Gemini no disponible')
-  const payload = await response.json()
-  const text = payload.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? '').join('').trim()
-  if (typeof text !== 'string' || !text) throw new Error('Respuesta vacía de Gemini')
-  return text
+  const configuredModel = process.env.GEMINI_MODEL?.trim()
+  const models = [...new Set([configuredModel, 'gemini-3.8-flash'].filter((model): model is string => Boolean(model)))]
+  let lastError = 'Gemini no disponible'
+  for (const model of models) {
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, signal: AbortSignal.timeout(15_000),
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: `Eres un asesor agronómico cercano y prudente, como un técnico de confianza que conversa con el agricultor. Contesta primero a lo que pregunta en 2-4 frases sencillas, sin repetir una ficha técnica ni enumerar todas las mediciones. Después explica brevemente el dato que justifica la recomendación y qué conviene vigilar o hacer. Usa solo el contexto actual, cita las cifras relevantes con sus unidades y distingue medición real de proyección. Si humedad está sobre el umbral, subiendo y la tensión es baja, no recomiendes regar solo para alcanzar un objetivo superior: sugiere vigilar y volver a medir. Si faltan datos, dilo con naturalidad. No inventes. Contexto actual de la parcela (fuente de verdad): ${JSON.stringify(context)}` }] },
+          contents: [...history.slice(-8).map((item) => ({ role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: item.content }] })), { role: 'user', parts: [{ text: question }] }],
+          generationConfig: { temperature: 0.45, maxOutputTokens: 350 },
+        }),
+      })
+      if (!response.ok) { lastError = `Gemini ${model} devolvió HTTP ${response.status}`; continue }
+      const payload = await response.json()
+      const text = payload.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? '').join('').trim()
+      if (typeof text === 'string' && text) return { text, model }
+      lastError = `Gemini ${model} no devolvió texto`
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : 'Error llamando a Gemini'
+    }
+  }
+  throw new Error(lastError)
 }
 
 async function buildContext(probeId: string): Promise<ChatContext> {
@@ -158,9 +174,10 @@ export async function POST(request: Request) {
     let provider: 'openai' | 'gemini' | 'local' = 'local'
     try {
       if (apiKeyOpenAi) { answer = await generateWithOpenAi(apiKeyOpenAi, message, history, context); provider = 'openai' }
-      else if (apiKeyGemini) { answer = await generateWithGemini(apiKeyGemini, message, history, context); provider = 'gemini' }
+      else if (apiKeyGemini) { answer = (await generateWithGemini(apiKeyGemini, message, history, context)).text; provider = 'gemini' }
       else answer = localAnswer(message, context)
-    } catch {
+    } catch (error) {
+      console.warn('[api/chat] Falló el proveedor de respuestas; se usará la respuesta local.', error instanceof Error ? error.message : 'error desconocido')
       answer = localAnswer(message, context)
     }
     return NextResponse.json({ answer, provider, context: { parcel: `${context.parcel.farm} · ${context.parcel.plot} · ${context.parcel.crop}`, period: context.period, soilSource: context.source.soil, weatherSource: context.source.weather } }, { headers: { 'Cache-Control': 'no-store' } })
