@@ -1,0 +1,128 @@
+export type SoilHistoryPoint = {
+  day: string
+  moisture: number
+  tension: number
+  rain: number
+  temperature: number
+}
+
+export type WeatherDay = {
+  day: string
+  rain: number
+  temperature: number
+  evapotranspiration: number | null
+  code?: number
+}
+
+export type WeatherForecast = {
+  source: 'open-meteo' | 'fallback'
+  days: WeatherDay[]
+}
+
+export type FarmLocation = {
+  latitude: number
+  longitude: number
+  reference: string
+}
+
+export type HydroBallProbe = {
+  id: string
+  altId: string | null
+  name: string
+  farm: string
+  plot: string
+  crop: string
+}
+
+export const hydroBallProbes: HydroBallProbe[] = [
+  { id: '13133', altId: '100100011E0022FF', name: 'HB Curva', farm: 'Agro Experimental Norte', plot: 'Sector 1', crop: 'Tomate2' },
+  { id: '13137', altId: '100100011E00B57E', name: 'HB Jose', farm: 'Agro Experimental Norte', plot: 'Sector 2', crop: 'Tomate3' },
+  { id: '13128', altId: '100100011E00211D', name: 'Nueva Izq HYDROBALL', farm: 'Agro Experimental Norte', plot: 'Invernadero Principal', crop: 'Tomate' },
+  { id: '13129', altId: '100100011E00864D', name: 'Nueva Drch HYDROBALL', farm: 'Agro Experimental Norte', plot: 'Invernadero Principal', crop: 'Tomate' },
+  { id: '6670', altId: '010300081E1297D1', name: 'HB Nijar 2 (Intensivos) - Puerta 2', farm: 'Finca Demo Almería', plot: 'Parcela Intensiva A', crop: 'Sin especificar' },
+  { id: '7234', altId: '020000081E122F04', name: 'HB Twin La Rinconada', farm: 'Finca Zona Norte', plot: 'Parcela Genérica', crop: 'Cerezo' },
+  { id: '12597', altId: '010300081E1246F4', name: 'HB Miguel Rguez', farm: 'Explotación Agrícola Sur', plot: 'Parcela Experimental 1', crop: 'Sin especificar' },
+]
+
+export type DenodlMeasurementKey =
+  | 'temperatura_suelo'
+  | 'humedad_volumetrica'
+  | 'tension_hidrica'
+  | 'conductividad_aparente'
+  | 'conductividad_poro'
+
+export type DenodlReading = { timestamp: string | null; value: number }
+export type DenodlStatusRange = { status: string; min?: number; max?: number }
+export type DenodlSnapshot = {
+  source: 'denodl' | 'demo'
+  series: Partial<Record<DenodlMeasurementKey, DenodlReading[]>>
+  coordinates: { latitude: number; longitude: number } | null
+  statusCriteria: {
+    source: 'denodl' | 'fallback'
+    ranges: Partial<Record<DenodlMeasurementKey, DenodlStatusRange[]>>
+  }
+}
+
+export type SmartSoilDataSource = {
+  getSoilHistory: () => Promise<SoilHistoryPoint[]>
+  getWeatherForecast: () => Promise<WeatherDay[]>
+}
+
+export const farmLocations: Record<string, FarmLocation> = {
+  'Agro Experimental Norte': { latitude: 42.8125, longitude: -1.6458, reference: 'Pamplona · referencia' },
+  'Finca Demo Almería': { latitude: 36.834, longitude: -2.4637, reference: 'Almería · referencia' },
+  'Finca Zona Norte': { latitude: 43.263, longitude: -2.935, reference: 'Bilbao · referencia' },
+  'Explotación Agrícola Sur': { latitude: 37.3891, longitude: -5.9845, reference: 'Sevilla · referencia' },
+}
+
+export const demoSoilHistory: SoilHistoryPoint[] = [
+  { day: '12 jun', moisture: 31, tension: 22, rain: 0, temperature: 26 }, { day: '13 jun', moisture: 30, tension: 24, rain: 0, temperature: 27 },
+  { day: '14 jun', moisture: 29, tension: 27, rain: 0, temperature: 29 }, { day: '15 jun', moisture: 27, tension: 31, rain: 0, temperature: 28 },
+  { day: '16 jun', moisture: 25, tension: 37, rain: 2, temperature: 27 }, { day: '17 jun', moisture: 27, tension: 33, rain: 0, temperature: 29 },
+  { day: '18 jun', moisture: 29, tension: 29, rain: 0, temperature: 28 }, { day: '19 jun', moisture: 30, tension: 26, rain: 0, temperature: 30 },
+  { day: '20 jun', moisture: 29, tension: 28, rain: 0, temperature: 31 }, { day: '21 jun', moisture: 28, tension: 32, rain: 0, temperature: 30 },
+  { day: '22 jun', moisture: 27, tension: 36, rain: 1, temperature: 29 }, { day: '23 jun', moisture: 29, tension: 30, rain: 0, temperature: 28 },
+  { day: '24 jun', moisture: 30, tension: 27, rain: 0, temperature: 29 }, { day: '25 jun', moisture: 29, tension: 28, rain: 0, temperature: 27 },
+  { day: '26 jun', moisture: 28, tension: 30, rain: 0, temperature: 26 }, { day: '27 jun', moisture: 26, tension: 35, rain: 4, temperature: 24 },
+  { day: '28 jun', moisture: 29, tension: 29, rain: 8, temperature: 23 }, { day: '29 jun', moisture: 32, tension: 23, rain: 12, temperature: 24 },
+  { day: '30 jun', moisture: 35, tension: 18, rain: 5, temperature: 25 }, { day: '1 jul', moisture: 36, tension: 16, rain: 0, temperature: 27 },
+]
+
+export const demoWeatherForecast: WeatherDay[] = [
+  { day: 'HOY', rain: 0, temperature: 27, evapotranspiration: 4.1, code: 1 },
+  { day: 'MAR', rain: 8, temperature: 24, evapotranspiration: 2.3, code: 61 },
+  { day: 'MIÉ', rain: 2, temperature: 26, evapotranspiration: 3.5, code: 2 },
+]
+
+export const demoSmartSoilSource: SmartSoilDataSource = {
+  getSoilHistory: async () => demoSoilHistory,
+  getWeatherForecast: async () => demoWeatherForecast,
+}
+
+export function createSmartSoilDataSource(overrides: Partial<SmartSoilDataSource> = {}): SmartSoilDataSource {
+  return { ...demoSmartSoilSource, ...overrides }
+}
+
+export function createDenodlHydroBallSource() {
+  return {
+    async getSnapshot(probeId: string): Promise<DenodlSnapshot> {
+      const datetimeTo = new Date()
+      const datetimeFrom = new Date(datetimeTo.getTime() - 24 * 60 * 60 * 1000)
+      const query = new URLSearchParams({ probeId, datetimeFrom: datetimeFrom.toISOString(), datetimeTo: datetimeTo.toISOString() })
+      const response = await fetch(`/api/hydroball?${query}`, { cache: 'no-store' })
+      if (!response.ok) throw new Error('No se pudieron cargar las lecturas HydroBall.')
+      return response.json() as Promise<DenodlSnapshot>
+    },
+  }
+}
+
+export function createOpenMeteoForecastSource(latitude: number, longitude: number) {
+  return {
+    async getWeatherForecast(): Promise<WeatherForecast> {
+      const query = new URLSearchParams({ latitude: String(latitude), longitude: String(longitude) })
+      const response = await fetch(`/api/weather?${query}`)
+      if (!response.ok) throw new Error('No se pudo cargar la previsión de Open-Meteo.')
+      return response.json() as Promise<WeatherForecast>
+    },
+  }
+}

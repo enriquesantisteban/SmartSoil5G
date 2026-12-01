@@ -1,0 +1,260 @@
+import 'server-only'
+
+import type { DenodlMeasurementKey, DenodlSnapshot, DenodlStatusRange } from '@/lib/smartsoil-data'
+
+const DENODL_BASE_URL = 'https://z.denodl.com'
+const SERIES_ALIASES: Record<string, DenodlMeasurementKey> = {
+  SOIL_TEMPERATURE: 'temperatura_suelo',
+  TEMPERATURE: 'temperatura_suelo',
+  SOIL_VOLUMETRIC_HUMIDITY: 'humedad_volumetrica',
+  SOIL_MOISTURE: 'humedad_volumetrica',
+  VWC: 'humedad_volumetrica',
+  VOLUMETRIC_WATER_CONTENT: 'humedad_volumetrica',
+  WATER_TENSION: 'tension_hidrica',
+  WATER_POTENTIAL: 'tension_hidrica',
+  SOIL_TENSION: 'tension_hidrica',
+  TENSION: 'tension_hidrica',
+  CONDUCTIVITY_OF_THE_SOIL_MATRIX_AND_WATER: 'conductividad_aparente',
+  BULK_EC: 'conductividad_aparente',
+  APPARENT_EC: 'conductividad_aparente',
+  EC_BULK: 'conductividad_aparente',
+  PORE_SOLUTION_CONDUCTIVITY: 'conductividad_poro',
+  PORE_EC: 'conductividad_poro',
+  EC_PORE: 'conductividad_poro',
+}
+
+const EMPTY_RANGES: Record<string, DenodlStatusRange[]> = {}
+
+function normalizeSeriesKey(value: unknown): DenodlMeasurementKey | undefined {
+  if (typeof value !== 'string') return undefined
+  return SERIES_ALIASES[value.trim().toUpperCase().replace(/[\s-]+/g, '_')]
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function firstString(record: Record<string, unknown>, keys: string[]): string | undefined {
+  for (const key of keys) {
+    if (typeof record[key] === 'string' && record[key]) return record[key] as string
+  }
+  return undefined
+}
+
+function firstNumber(record: Record<string, unknown>, keys: string[]): number | undefined {
+  for (const key of keys) {
+    const value = record[key]
+    if (typeof value === 'number' && Number.isFinite(value)) return value
+    if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) return Number(value)
+  }
+  return undefined
+}
+
+export function normalizeDenodlSeries(payload: unknown): DenodlSnapshot['series'] {
+  const series: DenodlSnapshot['series'] = {}
+  const valueKeys = ['value', 'measurement', 'reading', 'numericValue', 'result']
+  const typeKeys = ['seriesName', 'series', 'variable', 'parameter', 'dataType', 'dataTypeName', 'measurementType', 'sensorType', 'label', 'code', 'name', 'type']
+  const timeKeys = ['datetime', 'dateTime', 'timestamp', 'measuredAt', 'recordedAt', 'date', 'time']
+  const nestedDataKeys = new Set(['data', 'values', 'measurements', 'readings', 'points', 'results', 'items'])
+
+  function add(key: DenodlMeasurementKey, value: number, timestamp: string | null) {
+    const readings = series[key] ?? (series[key] = [])
+    readings.push({ timestamp, value })
+  }
+
+  function visit(value: unknown, inheritedKey?: DenodlMeasurementKey, inheritedTimestamp: string | null = null) {
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, inheritedKey, inheritedTimestamp)
+      return
+    }
+    if (!isRecord(value)) return
+
+    let key = inheritedKey
+    for (const field of typeKeys) {
+      key = normalizeSeriesKey(value[field]) ?? key
+      if (key) break
+    }
+    const timestamp = firstString(value, timeKeys) ?? inheritedTimestamp
+    const reading = firstNumber(value, valueKeys)
+    if (key && reading !== undefined) {
+      add(key, reading, timestamp)
+      return
+    }
+
+    for (const [field, child] of Object.entries(value)) {
+      const fieldKey = normalizeSeriesKey(field)
+      if (fieldKey) {
+        visit(child, fieldKey, timestamp)
+      } else if (!key || nestedDataKeys.has(field.toLowerCase())) {
+        visit(child, key, timestamp)
+      }
+    }
+  }
+
+  visit(payload)
+  for (const readings of Object.values(series)) {
+    readings?.sort((left, right) => {
+      if (!left.timestamp || !right.timestamp) return 0
+      return left.timestamp.localeCompare(right.timestamp)
+    })
+  }
+  return series
+}
+
+function polygonCentroid(rings: unknown): { latitude: number; longitude: number; area: number } | null {
+  if (!Array.isArray(rings) || !Array.isArray(rings[0])) return null
+  let weightedX = 0
+  let weightedY = 0
+  let totalArea = 0
+
+  rings.forEach((ring, ringIndex) => {
+    if (!Array.isArray(ring) || ring.length < 3) return
+    let twiceArea = 0
+    let xSum = 0
+    let ySum = 0
+    for (let index = 0; index < ring.length; index += 1) {
+      const point = ring[index]
+      const next = ring[(index + 1) % ring.length]
+      if (!Array.isArray(point) || !Array.isArray(next) || typeof point[0] !== 'number' || typeof point[1] !== 'number' || typeof next[0] !== 'number' || typeof next[1] !== 'number') continue
+      const cross = point[0] * next[1] - next[0] * point[1]
+      twiceArea += cross
+      xSum += (point[0] + next[0]) * cross
+      ySum += (point[1] + next[1]) * cross
+    }
+    if (Math.abs(twiceArea) < Number.EPSILON) return
+    const area = Math.abs(twiceArea / 2) * (ringIndex === 0 ? 1 : -1)
+    weightedX += (xSum / (3 * twiceArea)) * area
+    weightedY += (ySum / (3 * twiceArea)) * area
+    totalArea += area
+  })
+
+  if (totalArea <= 0) return null
+  return { latitude: weightedY / totalArea, longitude: weightedX / totalArea, area: totalArea }
+}
+
+export function geoJsonCentroid(value: unknown): { latitude: number; longitude: number } | null {
+  if (!isRecord(value)) return null
+  if (isRecord(value.location)) return geoJsonCentroid(value.location.geom ?? value.location)
+  if (isRecord(value.geom)) return geoJsonCentroid(value.geom)
+  if (isRecord(value.geojson)) return geoJsonCentroid(value.geojson)
+  if (value.type === 'FeatureCollection' && Array.isArray(value.features)) {
+    const centroids = value.features.map(geoJsonCentroid).filter((point): point is { latitude: number; longitude: number } => point !== null)
+    if (!centroids.length) return null
+    return {
+      latitude: centroids.reduce((sum, point) => sum + point.latitude, 0) / centroids.length,
+      longitude: centroids.reduce((sum, point) => sum + point.longitude, 0) / centroids.length,
+    }
+  }
+  if (value.type === 'Feature') return geoJsonCentroid(value.geometry)
+  if (value.type === 'GeometryCollection' && Array.isArray(value.geometries)) {
+    const centroids = value.geometries.map(geoJsonCentroid).filter((point): point is { latitude: number; longitude: number } => point !== null)
+    if (!centroids.length) return null
+    return {
+      latitude: centroids.reduce((sum, point) => sum + point.latitude, 0) / centroids.length,
+      longitude: centroids.reduce((sum, point) => sum + point.longitude, 0) / centroids.length,
+    }
+  }
+
+  const geometry = isRecord(value.geometry) ? value.geometry : value
+  const coordinates = geometry.coordinates
+  if (geometry.type === 'Point' && Array.isArray(coordinates) && typeof coordinates[0] === 'number' && typeof coordinates[1] === 'number') {
+    return { latitude: coordinates[1], longitude: coordinates[0] }
+  }
+  if (geometry.type === 'Polygon') {
+    const centroid = polygonCentroid(coordinates)
+    return centroid ? { latitude: centroid.latitude, longitude: centroid.longitude } : null
+  }
+  if (geometry.type === 'MultiPolygon' && Array.isArray(coordinates)) {
+    const polygons = coordinates.map(polygonCentroid).filter((polygon): polygon is NonNullable<typeof polygon> => polygon !== null)
+    const totalArea = polygons.reduce((sum, polygon) => sum + polygon.area, 0)
+    if (!totalArea) return null
+    return {
+      latitude: polygons.reduce((sum, polygon) => sum + polygon.latitude * polygon.area, 0) / totalArea,
+      longitude: polygons.reduce((sum, polygon) => sum + polygon.longitude * polygon.area, 0) / totalArea,
+    }
+  }
+  if ((geometry.type === 'MultiPoint' || geometry.type === 'LineString') && Array.isArray(coordinates)) {
+    const points = coordinates.filter((point): point is [number, number] => Array.isArray(point) && typeof point[0] === 'number' && typeof point[1] === 'number')
+    if (!points.length) return null
+    return {
+      latitude: points.reduce((sum, point) => sum + point[1], 0) / points.length,
+      longitude: points.reduce((sum, point) => sum + point[0], 0) / points.length,
+    }
+  }
+  return null
+}
+
+function normalizeStatusCriteria(payload: unknown): DenodlSnapshot['statusCriteria'] {
+  const ranges: DenodlSnapshot['statusCriteria']['ranges'] = {}
+  const typeKeys = ['seriesName', 'variable', 'dataType', 'dataTypeName', 'measurementType', 'sensorType', 'label', 'code', 'name', 'type']
+  const minKeys = ['min', 'minimum', 'minValue', 'valueMin', 'lowerBound', 'from']
+  const maxKeys = ['max', 'maximum', 'maxValue', 'valueMax', 'upperBound', 'to']
+
+  function visit(value: unknown, inheritedKey?: DenodlMeasurementKey) {
+    if (Array.isArray(value)) {
+      value.forEach((entry) => visit(entry, inheritedKey))
+      return
+    }
+    if (!isRecord(value)) return
+
+    const key = typeKeys.map((field) => normalizeSeriesKey(value[field])).find((candidate) => candidate !== undefined) ?? inheritedKey
+    const min = firstNumber(value, minKeys)
+    const max = firstNumber(value, maxKeys)
+    if (key && (min !== undefined || max !== undefined)) {
+      const status = firstString(value, ['status', 'statusName', 'level', 'state', 'criteriaName', 'label']) ?? 'Rango'
+      const existing = ranges[key] ?? (ranges[key] = [])
+      existing.push({ status, ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) })
+      return
+    }
+
+    for (const [field, child] of Object.entries(value)) visit(child, normalizeSeriesKey(field) ?? key)
+  }
+
+  visit(payload)
+  return Object.keys(ranges).length ? { source: 'denodl', ranges } : { source: 'fallback', ranges: EMPTY_RANGES }
+}
+
+export function demoDenodlSnapshot(): DenodlSnapshot {
+  return { source: 'demo', series: {}, coordinates: null, statusCriteria: { source: 'fallback', ranges: EMPTY_RANGES } }
+}
+
+export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: string, selectedDeviceId?: string): Promise<DenodlSnapshot> {
+  const apiKey = process.env.DENODL_API_KEY?.trim()
+  const deviceId = selectedDeviceId?.trim() || process.env.DENODL_DEVICE_ID?.trim()
+  // DENODL metadata endpoints use the selected device/node ID. A fixed
+  // environment value would return the first probe's metadata for every probe.
+  const nodeId = deviceId
+  if (!apiKey || !deviceId) return demoDenodlSnapshot()
+
+  const headers = { Accept: 'application/json', Authorization: `Bearer ${apiKey}` }
+  const requestOptions: RequestInit = { headers, cache: 'no-store', signal: AbortSignal.timeout(8000) }
+  const dataUrl = new URL(`/dapi/v2/data/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL)
+  dataUrl.search = new URLSearchParams({ datetimeFrom, datetimeTo }).toString()
+
+  const [dataResult, geometryResult, criteriaResult] = await Promise.allSettled([
+    fetch(dataUrl, requestOptions),
+    nodeId ? fetch(new URL(`/dapi/v2/geom/${encodeURIComponent(nodeId)}`, DENODL_BASE_URL), requestOptions) : Promise.resolve(null),
+    nodeId ? fetch(new URL(`/dapi/v2/nodeStatusCriterias/${encodeURIComponent(nodeId)}`, DENODL_BASE_URL), requestOptions) : Promise.resolve(null),
+  ])
+
+  const dataResponse = dataResult.status === 'fulfilled' ? dataResult.value : null
+  const geometryResponse = geometryResult.status === 'fulfilled' ? geometryResult.value : null
+  const criteriaResponse = criteriaResult.status === 'fulfilled' ? criteriaResult.value : null
+  const [dataPayload, geometryPayload, criteriaPayload] = await Promise.all([
+    dataResponse?.ok ? dataResponse.json().catch(() => null) : Promise.resolve(null),
+    geometryResponse?.ok ? geometryResponse.json().catch(() => null) : Promise.resolve(null),
+    criteriaResponse?.ok ? criteriaResponse.json().catch(() => null) : Promise.resolve(null),
+  ])
+
+  const coordinates = geometryPayload ? geoJsonCentroid(geometryPayload) : null
+  const statusCriteria = criteriaPayload ? normalizeStatusCriteria(criteriaPayload) : { source: 'fallback' as const, ranges: EMPTY_RANGES }
+  const series = dataPayload ? normalizeDenodlSeries(dataPayload) : {}
+  const hasData = Object.values(series).some((readings) => readings && readings.length > 0)
+
+  return {
+    source: hasData ? 'denodl' : 'demo',
+    series: hasData ? series : {},
+    coordinates,
+    statusCriteria,
+  }
+}
