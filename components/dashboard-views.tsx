@@ -57,3 +57,86 @@ export function IrrigationPlanView({ probe, snapshot, forecast, recommendations 
     {moisture === undefined && <p className="view-note">El turno es una referencia meteorológica. Comprueba el sensor antes de ejecutar riegos: no hay lectura reciente de humedad.</p>}
   </section>
 }
+
+export function WeatherView({ forecast, loading, probe, moisture, tension }: {
+  forecast: WeatherForecast; loading: boolean; probe: HydroBallProbe; moisture?: number; tension?: number
+}) {
+  const current = forecast.current
+  const days = forecast.detailedDays ?? weatherWeek(forecast.days)
+  const hours = forecast.hourly?.slice(0, 24) ?? []
+  const stress = (moisture !== undefined && moisture < 20) || (tension !== undefined && tension > 50)
+  const frost = Math.min(...days.map((day) => day.temperatureMin)) <= 2
+  const heat = Math.max(...days.map((day) => day.temperatureMax)) >= 35
+  const treatmentHour = hours.find((hour) => hour.rainProbability < 25 && hour.wind < 20 && hour.temperature >= 8 && hour.temperature <= 28)
+  return <section className="view-stack" id="tiempo-view">
+    <div className="view-title"><div><div className="section-kicker">METEOROLOGÍA AGRÍCOLA</div><h2>Tiempo · {probe.farm}</h2><p>{probe.plot} · {forecast.source === 'open-meteo' ? 'Open-Meteo en directo' : 'Previsión de respaldo'}.</p></div><span className="data-pill">{loading ? 'Actualizando…' : forecast.source === 'open-meteo' ? 'En directo' : 'Modo respaldo'}</span></div>
+    <div className="weather-current-grid"><article className="view-card current-weather"><span className="view-icon blue"><CloudRain size={19}/></span><small>Condiciones actuales</small><strong>{current ? `${Math.round(current.temperature)}°` : `${forecast.days[0]?.temperature ?? '—'}°`}</strong><p>Sensación {current ? `${Math.round(current.apparentTemperature)}°` : 'no disponible'} · {current?.humidity ?? '—'}% humedad · {current?.wind ?? '—'} km/h viento</p><p>Precipitación actual: {current?.precipitation ?? 0} mm</p></article><article className="view-card agronomic-card"><div className="section-kicker">INDICADORES AGRONÓMICOS</div><div className="indicator-row"><Droplets size={16}/><span>Estrés hídrico</span><strong className={stress ? 'indicator-alert' : ''}>{moisture === undefined && tension === undefined ? 'Sin datos de suelo' : stress ? 'Riesgo alto' : 'Riesgo bajo'}</strong></div><div className="indicator-row"><Thermometer size={16}/><span>Helada / calor</span><strong className={frost || heat ? 'indicator-alert' : ''}>{frost ? 'Riesgo de helada' : heat ? 'Riesgo de calor' : 'Sin riesgo previsto'}</strong></div><div className="indicator-row"><Wind size={16}/><span>Ventana de tratamiento</span><strong>{treatmentHour ? formatHour(treatmentHour.time) : 'Sin ventana clara'}</strong></div><p>Tratamiento óptimo: lluvia &lt;25%, viento &lt;20 km/h y temperatura de 8–28 °C.</p></article></div>
+    <article className="view-card table-card"><div className="panel-heading"><div><div className="section-kicker">PRÓXIMAS 24 HORAS</div><h3>Previsión por horas</h3></div></div>{hours.length ? <div className="responsive-table hourly-table"><table><thead><tr><th>Hora</th><th>Temperatura</th><th>Humedad</th><th>Prob. lluvia</th><th>Lluvia</th><th>Viento</th></tr></thead><tbody>{hours.map((hour) => <tr key={hour.time}><td>{formatHour(hour.time)}</td><td>{hour.temperature} °C</td><td>{hour.humidity}%</td><td>{hour.rainProbability}%</td><td>{hour.rain.toFixed(1)} mm</td><td>{hour.wind} km/h</td></tr>)}</tbody></table></div> : <div className="empty-state">{loading ? 'Cargando previsión horaria…' : 'La previsión de respaldo no incluye datos horarios; consulta el resumen diario.'}</div>}</article>
+    <article className="view-card table-card"><div className="panel-heading"><div><div className="section-kicker">TENDENCIA SEMANAL</div><h3>Previsión detallada a 7 días</h3></div></div><div className="responsive-table"><table><thead><tr><th>Día</th><th>Máx.</th><th>Mín.</th><th>Prob. lluvia</th><th>Precipitación</th><th>Viento máx.</th><th>ET₀</th></tr></thead><tbody>{days.map((day, index) => <tr key={`${day.day}-${index}`}><td>{day.day}</td><td>{day.temperatureMax} °C</td><td>{day.temperatureMin} °C</td><td>{day.rainProbability}%</td><td>{day.rain.toFixed(1)} mm</td><td>{day.windMax} km/h</td><td>{day.evapotranspiration?.toFixed(1) ?? '—'} mm</td></tr>)}</tbody></table></div></article>
+  </section>
+}
+
+export function ParcelsView({ probes, snapshots, loading, selectedProbeId, onSelect }: {
+  probes: HydroBallProbe[]; snapshots: ProbeSnapshot[]; loading: boolean; selectedProbeId: string; onSelect: (probeId: string) => void
+}) {
+  const farms = useMemo(() => probes.reduce<Record<string, Record<string, HydroBallProbe[]>>>((result, probe) => {
+    result[probe.farm] ??= {}; result[probe.farm][probe.plot] ??= []; result[probe.farm][probe.plot].push(probe); return result
+  }, {}), [probes])
+  const snapshotById = new Map(snapshots.map((item) => [item.probe.id, item.snapshot]))
+  return <section className="view-stack" id="parcelas-view">
+    <div className="view-title"><div><div className="section-kicker">EXPLORACIÓN DE CAMPO</div><h2>Mis parcelas</h2><p>{probes.length} sondas agrupadas por finca y parcela. Pulsa una tarjeta para activarla.</p></div><span className="data-pill">{loading ? 'Actualizando sondas…' : `${snapshots.filter((item) => item.snapshot.source === 'denodl').length} conectadas`}</span></div>
+    {Object.entries(farms).map(([farm, plots]) => <div className="farm-group" key={farm}><div className="farm-group-title"><span className="farm-pin"><Droplets size={16}/></span><h3>{farm}</h3><span>{Object.keys(plots).length} parcelas</span></div><div className="parcel-grid">{Object.entries(plots).map(([plot, plotProbes]) => <article className="view-card parcel-card" key={`${farm}-${plot}`}><div className="parcel-title"><div><div className="section-kicker">PARCELA</div><h4>{plot}</h4></div><span>{plotProbes.length} {plotProbes.length === 1 ? 'sonda' : 'sondas'}</span></div><div className="parcel-probes">{plotProbes.map((probe) => {
+      const snapshot = snapshotById.get(probe.id)
+      const moisture = valueOf(snapshot, 'humedad_volumetrica')
+      const temperature = valueOf(snapshot, 'temperatura_suelo')
+      const conductivity = valueOf(snapshot, 'conductividad_poro') ?? valueOf(snapshot, 'conductividad_aparente')
+      const latest = snapshot?.series.humedad_volumetrica?.at(-1)?.timestamp
+      return <button key={probe.id} className={`parcel-probe ${selectedProbeId === probe.id ? 'parcel-probe-active' : ''}`} onClick={() => onSelect(probe.id)}><span className="parcel-probe-head"><strong>{probe.name}</strong><i className={snapshot?.source === 'denodl' ? 'connection-ok' : ''}>{snapshot?.source === 'denodl' ? 'Conectada' : loading ? 'Consultando' : 'Sin datos'}</i></span><small>{probe.crop} · ID {probe.id} · altId {probe.altId ?? '—'}</small><span className="parcel-values"><span><b>{moisture?.toFixed(1) ?? '—'}%</b> humedad</span><span><b>{temperature?.toFixed(1) ?? '—'}°</b> suelo</span><span><b>{conductivity?.toFixed(2) ?? '—'}</b> EC</span></span><small>Última lectura: {latest ? new Date(latest).toLocaleString('es-ES') : 'no disponible'} · Batería: no disponible en DENODL</small></button>
+    })}</div></article>)}</div></div>)}
+    {!probes.length && <div className="empty-state">No hay sondas configuradas.</div>}
+  </section>
+}
+
+export function ReportsView({ probes, snapshots, selectedProbe, recommendations }: {
+  probes: HydroBallProbe[]; snapshots: ProbeSnapshot[]; selectedProbe: HydroBallProbe
+  recommendations: Array<{ title: string; text: string; tag: string }>
+}) {
+  const [scope, setScope] = useState<'probe' | 'farm'>('probe')
+  const reportSnapshots = scope === 'farm' ? snapshots.filter((item) => item.probe.farm === selectedProbe.farm) : snapshots.filter((item) => item.probe.id === selectedProbe.id)
+  const aggregate = (key: DenodlMeasurementKey): MetricAggregate => {
+    const values = reportSnapshots.flatMap(({ snapshot }) => snapshot.series[key]?.map((reading) => reading.value) ?? [])
+    if (!values.length) return null
+    return { average: values.reduce((sum, value) => sum + value, 0) / values.length, min: Math.min(...values), max: Math.max(...values), count: values.length }
+  }
+  const moisture = aggregate('humedad_volumetrica')
+  const temperature = aggregate('temperatura_suelo')
+  const currentMoisture = valueOf(reportSnapshots.find((item) => item.probe.id === selectedProbe.id)?.snapshot, 'humedad_volumetrica')
+  const alerts = [currentMoisture !== undefined && currentMoisture < 20 ? 'Humedad del suelo por debajo del umbral de 20%.' : null, reportSnapshots.some(({ snapshot }) => (valueOf(snapshot, 'tension_hidrica') ?? 0) >= 50) ? 'Tensión hídrica elevada en una o más sondas.' : null].filter((value): value is string => Boolean(value))
+  const visibleProbes = scope === 'farm' ? probes.filter((probe) => probe.farm === selectedProbe.farm) : [selectedProbe]
+
+  function exportCsv() {
+    const rows = [['Sonda', 'Finca', 'Parcela', 'Cultivo', 'Fecha', 'Medición', 'Valor', 'Unidad']]
+    for (const { probe, snapshot } of reportSnapshots) {
+      for (const [key, readings] of Object.entries(snapshot.series) as Array<[DenodlMeasurementKey, NonNullable<DenodlSnapshot['series'][DenodlMeasurementKey]>]>) {
+        for (const reading of readings) rows.push([probe.name, probe.farm, probe.plot, probe.crop, reading.timestamp ?? '', metricLabels[key], String(reading.value), key === 'humedad_volumetrica' ? '%' : key === 'tension_hidrica' ? 'kPa' : key === 'temperatura_suelo' ? '°C' : 'dS/m'])
+      }
+    }
+    const csv = rows.map((row) => row.map((field) => `"${field.replaceAll('"', '""')}"`).join(',')).join('\r\n')
+    const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }))
+    const anchor = document.createElement('a')
+    anchor.href = url; anchor.download = `smartsoil-${selectedProbe.id}-${scope}.csv`; anchor.click(); URL.revokeObjectURL(url)
+  }
+
+  return <section className="view-stack report-view" id="informes-view">
+    <div className="view-title"><div><div className="section-kicker">INFORME AGRONÓMICO</div><h2>Resumen ejecutivo</h2><p>{scope === 'farm' ? selectedProbe.farm : `${selectedProbe.name} · ${selectedProbe.plot}`} · lecturas disponibles del periodo reciente.</p></div><div className="report-actions"><label className="report-scope">Alcance<select value={scope} onChange={(event) => setScope(event.target.value as 'probe' | 'farm')}><option value="probe">Sonda seleccionada</option><option value="farm">Toda la finca</option></select></label><button className="outline-button" onClick={exportCsv}><Download size={14}/> Exportar CSV</button><button className="outline-button" onClick={() => window.print()}><Printer size={14}/> PDF / Imprimir</button></div></div>
+    <div className="report-identity view-card"><strong>{scope === 'farm' ? selectedProbe.farm : selectedProbe.name}</strong><span>{scope === 'farm' ? `${visibleProbes.length} sondas incluidas` : `${selectedProbe.farm} · ${selectedProbe.plot} · ${selectedProbe.crop} · ID ${selectedProbe.id} · altId ${selectedProbe.altId ?? '—'}`}</span><small>Generado: {new Date().toLocaleString('es-ES')}</small></div>
+    <div className="report-metrics"><ReportMetric title="Humedad volumétrica" unit="%" values={moisture}/><ReportMetric title="Temperatura del suelo" unit="°C" values={temperature}/><article className="view-card report-metric"><small>Sondas con datos</small><strong>{reportSnapshots.filter(({ snapshot }) => snapshot.source === 'denodl').length}/{visibleProbes.length}</strong><span>lecturas DENODL</span></article></div>
+    <article className="view-card report-section"><div className="section-kicker">ALERTAS ACTIVAS</div>{alerts.length ? <ul>{alerts.map((alert) => <li key={alert}>{alert}</li>)}</ul> : <p>No se detectan alertas con las últimas lecturas disponibles.</p>}</article>
+    <article className="view-card report-section"><div className="section-kicker">RECOMENDACIÓN AGRONÓMICA</div>{recommendations.slice(0, 3).map((item) => <p key={item.title}><strong>{item.title}:</strong> {item.text}</p>)}</article>
+    <article className="view-card table-card"><div className="section-kicker">SONDAS INCLUIDAS</div><div className="responsive-table"><table><thead><tr><th>Sonda</th><th>Parcela</th><th>Cultivo</th><th>Humedad actual</th><th>Temperatura suelo</th><th>Fuente</th></tr></thead><tbody>{visibleProbes.map((probe) => { const snapshot = reportSnapshots.find((item) => item.probe.id === probe.id)?.snapshot; return <tr key={probe.id}><td>{probe.name} · {probe.id}</td><td>{probe.plot}</td><td>{probe.crop}</td><td>{valueOf(snapshot, 'humedad_volumetrica')?.toFixed(1) ?? '—'}%</td><td>{valueOf(snapshot, 'temperatura_suelo')?.toFixed(1) ?? '—'} °C</td><td>{snapshot?.source === 'denodl' ? 'DENODL' : 'Sin datos'}</td></tr> })}</tbody></table></div></article>
+  </section>
+}
+
+function ReportMetric({ title, unit, values }: { title: string; unit: string; values: MetricAggregate }) {
+  return <article className="view-card report-metric"><small>{title}</small>{values ? <><strong>{values.average.toFixed(1)}{unit}</strong><span>mín. {values.min.toFixed(1)} · máx. {values.max.toFixed(1)} · {values.count} lecturas</span></> : <><strong>—</strong><span>Sin datos para el periodo</span></>}</article>
+}

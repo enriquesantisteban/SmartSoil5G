@@ -17,6 +17,9 @@ export type WeatherDay = {
 export type WeatherForecast = {
   source: 'open-meteo' | 'fallback'
   days: WeatherDay[]
+  current?: { time: string; temperature: number; apparentTemperature: number; humidity: number; precipitation: number; wind: number; code: number }
+  hourly?: Array<{ time: string; temperature: number; humidity: number; rainProbability: number; rain: number; wind: number; code: number }>
+  detailedDays?: Array<{ day: string; temperatureMax: number; temperatureMin: number; rainProbability: number; rain: number; windMax: number; evapotranspiration: number | null; code: number }>
 }
 
 export type FarmLocation = {
