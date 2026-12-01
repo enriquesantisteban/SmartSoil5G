@@ -1,8 +1,10 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Area, AreaChart, CartesianGrid, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Check, CloudRain, Download, Droplets, Printer, Thermometer, Wind, Zap } from 'lucide-react'
-import type { DenodlMeasurementKey, DenodlSnapshot, HydroBallProbe, WeatherDay, WeatherForecast } from '@/lib/smartsoil-data'
+import type { AiForecastResult } from '@/lib/ai-forecast'
+import { resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot, type HydroBallProbe, type WeatherDay, type WeatherForecast } from '@/lib/smartsoil-data'
 
 type ProbeSnapshot = { probe: HydroBallProbe; snapshot: DenodlSnapshot }
 type MetricAggregate = { average: number; min: number; max: number; count: number } | null
@@ -76,13 +78,29 @@ export function WeatherView({ forecast, loading, probe, moisture, tension }: {
   </section>
 }
 
+export function AiForecastView({ result, loading, error }: { result?: AiForecastResult; loading: boolean; error?: Error }) {
+  const [horizon, setHorizon] = useState<3 | 7>(3)
+  if (!result) return <section className="view-card ai-forecast-card"><div className="ai-header"><div><div className="section-kicker">PREDICCIÓN IA / ASISTENTE AGRONÓMICO</div><h2>Proyección de humedad</h2><p>{loading ? 'Calculando balance hídrico con el histórico y la meteorología…' : error ? 'El asistente no está disponible temporalmente.' : 'Esperando mediciones de la sonda.'}</p></div><span className="ai-badge">{loading ? 'Calculando' : 'Fallback'}</span></div><div className="empty-state">La proyección aparecerá cuando termine el análisis de la sonda seleccionada.</div></section>
+  const visible = result.projection.filter((point) => point.kind === 'history' || result.projection.filter((item) => item.kind === 'forecast').indexOf(point) < horizon)
+  const projection = visible.map((point) => ({ ...point, confidence: point.lower !== null && point.upper !== null ? [point.lower, point.upper] : null }))
+  return <section className="view-card ai-forecast-card"><div className="ai-header"><div><div className="section-kicker">PREDICCIÓN IA / ASISTENTE AGRONÓMICO</div><h2>Proyección de humedad · {result.crop}</h2><p>{result.historySufficient ? 'Tendencia histórica de sonda + ET₀ + lluvia.' : 'Histórico insuficiente: curva orientativa desde la última lectura con confianza reducida.'}</p></div><div className="ai-controls"><div className="horizon-toggle"><button className={horizon === 3 ? 'selected' : ''} onClick={() => setHorizon(3)}>72 h</button><button className={horizon === 7 ? 'selected' : ''} onClick={() => setHorizon(7)}>7 días</button></div><span className="ai-badge">{result.source === 'model' ? 'Modelo interpretable' : 'Modelo de respaldo'}</span></div></div>
+    {result.projection.length ? <div className="ai-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={projection} margin={{ top: 8, right: 12, bottom: 0, left: -18 }}><CartesianGrid vertical={false} stroke="#edf0ec" strokeDasharray="3 5"/><XAxis dataKey="label" tick={{ fill: '#849087', fontSize: 9 }} axisLine={false} tickLine={false}/><YAxis domain={[0, 60]} tick={{ fill: '#849087', fontSize: 9 }} axisLine={false} tickLine={false} unit="%"/><Tooltip/><ReferenceLine y={result.threshold} stroke="#d28457" strokeDasharray="5 4" label={{ value: `Estrés ${result.threshold}%`, fill: '#b57852', fontSize: 9 }}/><Area dataKey="confidence" name="Banda de confianza" type="monotone" stroke="none" fill="#8ebd99" fillOpacity={0.22} connectNulls={false}/><Area dataKey="historical" name="Humedad medida" type="monotone" stroke="#4d9e71" fill="#4d9e71" fillOpacity={0.07} connectNulls={false}/><Line dataKey="projected" name="Humedad proyectada" type="monotone" stroke="#547fa6" strokeWidth={2.5} strokeDasharray="6 4" dot={{ r: 3 }} connectNulls={false}/></AreaChart></ResponsiveContainer></div> : <div className="empty-state">Sin puntos históricos/proyectados para dibujar.</div>}
+    <div className="ai-result-grid"><div className="ai-alert-list"><div className="section-kicker">ALERTAS TEMPRANAS</div>{result.alerts.map((alert) => <p key={alert}><span>!</span>{alert}</p>)}</div><div className="ai-recommendation"><div className="section-kicker">ACCIÓN SUGERIDA</div><strong>{result.recommendation.text}</strong><p>{result.recommendation.reason}</p><small>Umbral crítico de {result.crop}: {result.threshold}% VWC · Clima: {result.weatherSource === 'open-meteo' ? 'Open-Meteo' : 'respaldo'} · GPS: {result.coordinates.source === 'denodl' ? 'DENODL' : 'respaldo local'}</small></div></div>
+  </section>
+}
+
 export function ParcelsView({ probes, snapshots, loading, selectedProbeId, onSelect }: {
   probes: HydroBallProbe[]; snapshots: ProbeSnapshot[]; loading: boolean; selectedProbeId: string; onSelect: (probeId: string) => void
 }) {
+  const [detailProbeId, setDetailProbeId] = useState(selectedProbeId)
+  useEffect(() => setDetailProbeId(selectedProbeId), [selectedProbeId])
   const farms = useMemo(() => probes.reduce<Record<string, Record<string, HydroBallProbe[]>>>((result, probe) => {
     result[probe.farm] ??= {}; result[probe.farm][probe.plot] ??= []; result[probe.farm][probe.plot].push(probe); return result
   }, {}), [probes])
   const snapshotById = new Map(snapshots.map((item) => [item.probe.id, item.snapshot]))
+  const detailProbe = probes.find((probe) => probe.id === detailProbeId) ?? probes[0]
+  const detailSnapshot = detailProbe ? snapshotById.get(detailProbe.id) : undefined
+  const detailCoordinates = detailProbe ? resolveProbeCoordinates(detailProbe, detailSnapshot) : null
   return <section className="view-stack" id="parcelas-view">
     <div className="view-title"><div><div className="section-kicker">EXPLORACIÓN DE CAMPO</div><h2>Mis parcelas</h2><p>{probes.length} sondas agrupadas por finca y parcela. Pulsa una tarjeta para activarla.</p></div><span className="data-pill">{loading ? 'Actualizando sondas…' : `${snapshots.filter((item) => item.snapshot.source === 'denodl').length} conectadas`}</span></div>
     {Object.entries(farms).map(([farm, plots]) => <div className="farm-group" key={farm}><div className="farm-group-title"><span className="farm-pin"><Droplets size={16}/></span><h3>{farm}</h3><span>{Object.keys(plots).length} parcelas</span></div><div className="parcel-grid">{Object.entries(plots).map(([plot, plotProbes]) => <article className="view-card parcel-card" key={`${farm}-${plot}`}><div className="parcel-title"><div><div className="section-kicker">PARCELA</div><h4>{plot}</h4></div><span>{plotProbes.length} {plotProbes.length === 1 ? 'sonda' : 'sondas'}</span></div><div className="parcel-probes">{plotProbes.map((probe) => {
@@ -91,8 +109,9 @@ export function ParcelsView({ probes, snapshots, loading, selectedProbeId, onSel
       const temperature = valueOf(snapshot, 'temperatura_suelo')
       const conductivity = valueOf(snapshot, 'conductividad_poro') ?? valueOf(snapshot, 'conductividad_aparente')
       const latest = snapshot?.series.humedad_volumetrica?.at(-1)?.timestamp
-      return <button key={probe.id} className={`parcel-probe ${selectedProbeId === probe.id ? 'parcel-probe-active' : ''}`} onClick={() => onSelect(probe.id)}><span className="parcel-probe-head"><strong>{probe.name}</strong><i className={snapshot?.source === 'denodl' ? 'connection-ok' : ''}>{snapshot?.source === 'denodl' ? 'Conectada' : loading ? 'Consultando' : 'Sin datos'}</i></span><small>{probe.crop} · ID {probe.id} · altId {probe.altId ?? '—'}</small><span className="parcel-values"><span><b>{moisture?.toFixed(1) ?? '—'}%</b> humedad</span><span><b>{temperature?.toFixed(1) ?? '—'}°</b> suelo</span><span><b>{conductivity?.toFixed(2) ?? '—'}</b> EC</span></span><small>Última lectura: {latest ? new Date(latest).toLocaleString('es-ES') : 'no disponible'} · Batería: no disponible en DENODL</small></button>
+      return <button key={probe.id} className={`parcel-probe ${selectedProbeId === probe.id ? 'parcel-probe-active' : ''}`} onClick={() => { setDetailProbeId(probe.id); onSelect(probe.id) }}><span className="parcel-probe-head"><strong>{probe.name}</strong><i className={snapshot?.source === 'denodl' ? 'connection-ok' : ''}>{snapshot?.source === 'denodl' ? 'Conectada' : loading ? 'Consultando' : 'Sin datos'}</i></span><small>{probe.crop} · ID {probe.id} · altId {probe.altId ?? '—'}</small><span className="parcel-values"><span><b>{moisture?.toFixed(1) ?? '—'}%</b> humedad</span><span><b>{temperature?.toFixed(1) ?? '—'}°</b> suelo</span><span><b>{conductivity?.toFixed(2) ?? '—'}</b> EC</span></span><small>Última lectura: {latest ? new Date(latest).toLocaleString('es-ES') : 'no disponible'} · Batería: no disponible en DENODL</small></button>
     })}</div></article>)}</div></div>)}
+    {detailProbe && detailCoordinates && <article className="view-card map-detail"><div className="map-detail-heading"><div><div className="section-kicker">DETALLE DE UBICACIÓN</div><h3>{detailProbe.name}</h3><p>ID {detailProbe.id} · altId {detailProbe.altId ?? 'no disponible'} · {detailProbe.farm} · {detailProbe.plot} · {detailProbe.crop}</p></div><span className={`data-pill ${detailCoordinates.source === 'denodl' ? '' : 'fallback-pill'}`}>{detailCoordinates.source === 'denodl' ? 'Coordenadas DENODL' : 'Coordenadas de respaldo'}</span></div><div className="map-coordinates">{detailCoordinates.latitude.toFixed(6)}, {detailCoordinates.longitude.toFixed(6)}</div><iframe title={`Mapa satélite de ${detailProbe.name}`} src={`https://maps.google.com/maps?q=${detailCoordinates.latitude},${detailCoordinates.longitude}&t=k&z=18&output=embed`} loading="lazy" referrerPolicy="no-referrer-when-downgrade"/><a className="outline-button map-open-link" href={`https://maps.google.com/?q=${detailCoordinates.latitude},${detailCoordinates.longitude}`} target="_blank" rel="noreferrer">Abrir ubicación en Google Maps</a></article>}
     {!probes.length && <div className="empty-state">No hay sondas configuradas.</div>}
   </section>
 }

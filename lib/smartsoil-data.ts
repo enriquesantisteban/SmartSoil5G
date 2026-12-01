@@ -35,16 +35,18 @@ export type HydroBallProbe = {
   farm: string
   plot: string
   crop: string
+  fallbackLat: number
+  fallbackLng: number
 }
 
 export const hydroBallProbes: HydroBallProbe[] = [
-  { id: '13133', altId: '100100011E0022FF', name: 'HB Curva', farm: 'Agro Experimental Norte', plot: 'Sector 1', crop: 'Tomate2' },
-  { id: '13137', altId: '100100011E00B57E', name: 'HB Jose', farm: 'Agro Experimental Norte', plot: 'Sector 2', crop: 'Tomate3' },
-  { id: '13128', altId: '100100011E00211D', name: 'Nueva Izq HYDROBALL', farm: 'Agro Experimental Norte', plot: 'Invernadero Principal', crop: 'Tomate' },
-  { id: '13129', altId: '100100011E00864D', name: 'Nueva Drch HYDROBALL', farm: 'Agro Experimental Norte', plot: 'Invernadero Principal', crop: 'Tomate' },
-  { id: '6670', altId: '010300081E1297D1', name: 'HB Nijar 2 (Intensivos) - Puerta 2', farm: 'Finca Demo Almería', plot: 'Parcela Intensiva A', crop: 'Sin especificar' },
-  { id: '7234', altId: '020000081E122F04', name: 'HB Twin La Rinconada', farm: 'Finca Zona Norte', plot: 'Parcela Genérica', crop: 'Cerezo' },
-  { id: '12597', altId: '010300081E1246F4', name: 'HB Miguel Rguez', farm: 'Explotación Agrícola Sur', plot: 'Parcela Experimental 1', crop: 'Sin especificar' },
+  { id: '13133', altId: '100100011E0022FF', name: 'HB Curva', farm: 'Agro Experimental Norte', plot: 'Sector 1', crop: 'Tomate2', fallbackLat: 42.8125, fallbackLng: -1.6458 },
+  { id: '13137', altId: '100100011E00B57E', name: 'HB Jose', farm: 'Agro Experimental Norte', plot: 'Sector 2', crop: 'Tomate3', fallbackLat: 42.8127, fallbackLng: -1.6454 },
+  { id: '13128', altId: '100100011E00211D', name: 'Nueva Izq HYDROBALL', farm: 'Agro Experimental Norte', plot: 'Invernadero Principal', crop: 'Tomate', fallbackLat: 42.8122, fallbackLng: -1.6461 },
+  { id: '13129', altId: '100100011E00864D', name: 'Nueva Drch HYDROBALL', farm: 'Agro Experimental Norte', plot: 'Invernadero Principal', crop: 'Tomate', fallbackLat: 42.8120, fallbackLng: -1.6456 },
+  { id: '6670', altId: '010300081E1297D1', name: 'HB Nijar 2 (Intensivos) - Puerta 2', farm: 'Finca Demo Almería', plot: 'Parcela Intensiva A', crop: 'Sin especificar', fallbackLat: 36.834, fallbackLng: -2.4637 },
+  { id: '7234', altId: '020000081E122F04', name: 'HB Twin La Rinconada', farm: 'Finca Zona Norte', plot: 'Parcela Genérica', crop: 'Cerezo', fallbackLat: 37.486, fallbackLng: -5.982 },
+  { id: '12597', altId: '010300081E1246F4', name: 'HB Miguel Rguez', farm: 'Explotación Agrícola Sur', plot: 'Parcela Experimental 1', crop: 'Sin especificar', fallbackLat: 37.3891, fallbackLng: -5.9845 },
 ]
 
 export type DenodlMeasurementKey =
@@ -60,10 +62,19 @@ export type DenodlSnapshot = {
   source: 'denodl' | 'demo'
   series: Partial<Record<DenodlMeasurementKey, DenodlReading[]>>
   coordinates: { latitude: number; longitude: number } | null
+  coordinateSource?: 'denodl' | 'fallback'
   statusCriteria: {
     source: 'denodl' | 'fallback'
     ranges: Partial<Record<DenodlMeasurementKey, DenodlStatusRange[]>>
   }
+}
+
+export function resolveProbeCoordinates(probe: HydroBallProbe, snapshot?: DenodlSnapshot) {
+  const live = snapshot?.coordinates
+  if (live && live.latitude !== 0 && live.longitude !== 0 && Math.abs(live.latitude) <= 90 && Math.abs(live.longitude) <= 180) {
+    return { ...live, source: 'denodl' as const }
+  }
+  return { latitude: probe.fallbackLat, longitude: probe.fallbackLng, source: 'fallback' as const }
 }
 
 export type SmartSoilDataSource = {

@@ -4,8 +4,8 @@ import { useMemo, useState } from 'react'
 import useSWR from 'swr'
 import { Area, AreaChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Activity, ArrowDownRight, ArrowUpRight, Bell, Check, ChevronDown, Cloud, CloudRain, Droplets, Leaf, MapPin, Menu, MoreHorizontal, Radio, Sun, Thermometer, Wind, Zap } from 'lucide-react'
-import { createDenodlHydroBallSource, createOpenMeteoForecastSource, demoWeatherForecast, farmLocations, hydroBallProbes, type DenodlMeasurementKey, type DenodlSnapshot, type HydroBallProbe, type WeatherDay } from '@/lib/smartsoil-data'
-import { IrrigationPlanView, ParcelsView, ReportsView, WeatherView } from '@/components/dashboard-views'
+import { createDenodlHydroBallSource, createOpenMeteoForecastSource, demoWeatherForecast, hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot, type HydroBallProbe, type WeatherDay } from '@/lib/smartsoil-data'
+import { AiForecastView, IrrigationPlanView, ParcelsView, ReportsView, WeatherView } from '@/components/dashboard-views'
 const metricBase = [
   { key: 'moisture', label: 'Humedad volumétrica', unit: '% VWC', value: '32.4', change: '+2.8%', state: 'Óptimo', icon: Droplets, tone: 'green', bar: 64 },
   { key: 'tension', label: 'Tensión hídrica', unit: 'kPa', value: '24.8', change: '−4.2 kPa', state: 'Óptimo', icon: Activity, tone: 'blue', bar: 38 },
@@ -75,7 +75,7 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
   const [activeView, setActiveView] = useState<'resumen' | 'riego' | 'tiempo' | 'parcelas' | 'informes'>('resumen')
   const probeOptions = useMemo<HydroBallProbe[]>(() => {
     if (hydroBallProbes.some((probe) => probe.id === initialProbeId)) return hydroBallProbes
-    return [{ id: initialProbeId, altId: null, name: `Sonda configurada · ${initialProbeId}`, farm: 'Sonda configurada', plot: 'Sin parcela asignada', crop: 'Sin especificar' }, ...hydroBallProbes]
+    return [{ id: initialProbeId, altId: null, name: `Sonda configurada · ${initialProbeId}`, farm: 'Sonda configurada', plot: 'Sin parcela asignada', crop: 'Sin especificar', fallbackLat: hydroBallProbes[0].fallbackLat, fallbackLng: hydroBallProbes[0].fallbackLng }, ...hydroBallProbes]
   }, [initialProbeId])
   const [selectedProbeId, setSelectedProbeId] = useState(initialProbeId)
   const [mobileNav, setMobileNav] = useState(false)
@@ -95,10 +95,11 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
     async () => Promise.all(probeOptions.map(async (probe) => ({ probe, snapshot: await hydroBallSource.getSnapshot(probe.id) }))),
     { refreshInterval: 60_000, revalidateOnFocus: true },
   )
-  const farmLocation = farmLocations[selectedProbe.farm] ?? farmLocations['Agro Experimental Norte']
-  const location = hydroBallData?.coordinates
-    ? { ...hydroBallData.coordinates, reference: `DENODL · ${hydroBallData.coordinates.latitude.toFixed(4)}, ${hydroBallData.coordinates.longitude.toFixed(4)}` }
-    : farmLocation
+  const resolvedCoordinates = resolveProbeCoordinates(selectedProbe, hydroBallData)
+  const location = {
+    ...resolvedCoordinates,
+    reference: `${resolvedCoordinates.source === 'denodl' ? 'DENODL' : 'Coordenada de respaldo'} · ${resolvedCoordinates.latitude.toFixed(5)}, ${resolvedCoordinates.longitude.toFixed(5)}`,
+  }
   const metrics = useMemo(() => metricsFromDenodl(hydroBallData), [hydroBallData])
   const hydroBallStatus = hydroBallData?.source === 'denodl'
     ? 'DENODL en directo'
@@ -112,6 +113,15 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
     ['weather-forecast', location.latitude, location.longitude],
     () => forecastSource.getWeatherForecast(),
     { refreshInterval: 30 * 60 * 1000, revalidateOnFocus: false },
+  )
+  const { data: aiForecast, error: aiForecastError, isLoading: aiForecastLoading } = useSWR(
+    ['ai-forecast', selectedProbeId],
+    async () => {
+      const response = await fetch(`/api/ai-forecast?probeId=${encodeURIComponent(selectedProbeId)}`, { cache: 'no-store' })
+      if (!response.ok) throw new Error('No se pudo calcular la proyección agronómica.')
+      return response.json()
+    },
+    { refreshInterval: 5 * 60 * 1000, revalidateOnFocus: true },
   )
   const weather = liveWeather?.days ?? demoWeatherForecast
   const weatherForecast = liveWeather ?? { source: 'fallback' as const, days: demoWeatherForecast }
@@ -178,6 +188,7 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
         <section className="section-header" id="sondas"><div><div className="section-kicker">ESTADO DEL SUELO <span className="tiny-live" /></div><h2>Lecturas HydroBall</h2><p>{hydroBallData?.source === 'denodl' ? 'Lecturas normalizadas desde DENODL' : hydroBallData || hydroBallError ? 'Sin lecturas DENODL disponibles para esta sonda' : 'Conectando con DENODL para esta sonda'} · {selectedProbe.name} · ID {selectedProbe.id} · altId {selectedProbe.altId ?? 'no disponible'}</p></div><button className="outline-button" onClick={() => setShowAllProbes((visible) => !visible)} aria-expanded={showAllProbes}><Radio size={15} /> {showAllProbes ? 'Ocultar sondas' : 'Ver todas las sondas'} <span>{probeOptions.length}</span></button></section>
         {showAllProbes && <section className="probe-list">{allProbeData?.map(({ probe, snapshot }) => <button key={probe.id} className="probe-row" onClick={() => setSelectedProbeId(probe.id)}><strong>{probe.name}</strong><span>{snapshot.series.humedad_volumetrica?.at(-1)?.value.toFixed(1) ?? 'Sin lectura'} % VWC</span><small>{snapshot.source === 'denodl' ? 'DENODL' : 'Sin conexión'}</small></button>) ?? <p className="probe-loading">Consultando sondas…</p>}</section>}
         <section className="metrics-grid" aria-label="Métricas actuales">{metrics.map((metric, index) => <MetricCard key={metric.key} metric={metric} index={index} />)}</section>
+        <AiForecastView result={aiForecast} loading={aiForecastLoading} error={aiForecastError}/>
         <section className="dashboard-grid">
           <article className="panel chart-panel" id="clima"><div className="panel-heading"><div><div className="section-kicker">TENDENCIA Y PREVISIÓN</div><h2>Humedad y tensión hídrica</h2><p>Histórico reciente y próximos 3 días</p></div><span className="period-label">Últimas 24 h</span></div>
             <div className="chart-legend"><span><i className="legend-moisture" /> Humedad <b>% VWC</b></span><span><i className="legend-tension" /> Tensión <b>kPa</b></span><span><i className="legend-rain" /> Lluvia <b>mm</b></span></div>

@@ -184,6 +184,50 @@ export function geoJsonCentroid(value: unknown): { latitude: number; longitude: 
   return null
 }
 
+function validCoordinates(latitude: number, longitude: number) {
+  return Number.isFinite(latitude) && Number.isFinite(longitude) && latitude !== 0 && longitude !== 0 && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180
+}
+
+export function extractDenodlCoordinates(payload: unknown): { latitude: number; longitude: number } | null {
+  if (!isRecord(payload) && !Array.isArray(payload)) return null
+  if (Array.isArray(payload)) {
+    for (const item of payload) {
+      const found = extractDenodlCoordinates(item)
+      if (found) return found
+    }
+    return null
+  }
+
+  const record = payload as Record<string, unknown>
+  const latitude = firstNumber(record, ['latitude', 'lat', 'y'])
+  const longitude = firstNumber(record, ['longitude', 'lng', 'lon', 'long', 'x'])
+  if (latitude !== undefined && longitude !== undefined && validCoordinates(latitude, longitude)) return { latitude, longitude }
+
+  for (const key of ['location', 'coordinates', 'geometry', 'geom', 'geojson', 'properties', 'attributes', 'device', 'node', 'metadata', 'data', 'results', 'features']) {
+    const child = record[key]
+    if (key === 'coordinates' && Array.isArray(child) && typeof child[0] === 'number' && typeof child[1] === 'number') {
+      const point = { latitude: child[1], longitude: child[0] }
+      if (validCoordinates(point.latitude, point.longitude)) return point
+    }
+    if (key === 'location' && typeof child === 'string') {
+      const pointMatch = child.match(/POINT\s*\(\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s*\)/i)
+      const pairMatch = child.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)\s*$/)
+      const match = pointMatch ?? pairMatch
+      if (match) {
+        const first = Number(match[1])
+        const second = Number(match[2])
+        const point = pointMatch ? { latitude: second, longitude: first } : { latitude: first, longitude: second }
+        if (validCoordinates(point.latitude, point.longitude)) return point
+      }
+    }
+    const found = extractDenodlCoordinates(child)
+    if (found) return found
+  }
+
+  const centroid = geoJsonCentroid(record)
+  return centroid && validCoordinates(centroid.latitude, centroid.longitude) ? centroid : null
+}
+
 function normalizeStatusCriteria(payload: unknown): DenodlSnapshot['statusCriteria'] {
   const ranges: DenodlSnapshot['statusCriteria']['ranges'] = {}
   const typeKeys = ['seriesName', 'variable', 'dataType', 'dataTypeName', 'measurementType', 'sensorType', 'label', 'code', 'name', 'type']
@@ -246,7 +290,7 @@ export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: stri
     criteriaResponse?.ok ? criteriaResponse.json().catch(() => null) : Promise.resolve(null),
   ])
 
-  const coordinates = geometryPayload ? geoJsonCentroid(geometryPayload) : null
+  const coordinates = extractDenodlCoordinates(dataPayload) ?? extractDenodlCoordinates(geometryPayload)
   const statusCriteria = criteriaPayload ? normalizeStatusCriteria(criteriaPayload) : { source: 'fallback' as const, ranges: EMPTY_RANGES }
   const series = dataPayload ? normalizeDenodlSeries(dataPayload) : {}
   const hasData = Object.values(series).some((readings) => readings && readings.length > 0)
@@ -255,6 +299,7 @@ export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: stri
     source: hasData ? 'denodl' : 'demo',
     series: hasData ? series : {},
     coordinates,
+    ...(coordinates ? { coordinateSource: 'denodl' as const } : {}),
     statusCriteria,
   }
 }
