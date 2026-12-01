@@ -1,0 +1,170 @@
+import { NextResponse } from 'next/server'
+import { createAiForecast, type ForecastWeatherDay } from '@/lib/ai-forecast'
+import { fetchDenodlSnapshot } from '@/lib/denodl'
+import { demoWeatherForecast, hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot, type WeatherForecast } from '@/lib/smartsoil-data'
+
+export const dynamic = 'force-dynamic'
+export const revalidate = 0
+
+type ChatMessage = { role: 'user' | 'assistant'; content: string }
+type MetricSummary = { latest: number | null; average: number | null; min: number | null; max: number | null; count: number; trend: string | null }
+type ChatContext = {
+  parcel: { name: string; farm: string; plot: string; crop: string; latitude: number; longitude: number; coordinateSource: string }
+  period: string
+  source: { soil: string; weather: string }
+  metrics: Record<DenodlMeasurementKey, MetricSummary>
+  weather: { current: WeatherForecast['current']; next24hRain: number; next72hRain: number; days: ForecastWeatherDay[] }
+  agronomy: ReturnType<typeof createAiForecast>
+}
+
+function summarize(readings: Array<{ timestamp: string | null; value: number }>): MetricSummary {
+  const values = readings.filter((item) => Number.isFinite(item.value))
+  if (!values.length) return { latest: null, average: null, min: null, max: null, count: 0, trend: null }
+  const ordered = [...values].sort((a, b) => (a.timestamp ?? '').localeCompare(b.timestamp ?? ''))
+  const recent = ordered.slice(-Math.max(2, Math.ceil(ordered.length / 3)))
+  const earlier = ordered.slice(0, Math.max(1, ordered.length - recent.length))
+  const recentMean = recent.reduce((sum, item) => sum + item.value, 0) / recent.length
+  const earlierMean = earlier.length ? earlier.reduce((sum, item) => sum + item.value, 0) / earlier.length : recentMean
+  const delta = recentMean - earlierMean
+  const trend = Math.abs(delta) < 0.05 ? 'estable' : delta > 0 ? 'subiendo' : 'bajando'
+  return {
+    latest: ordered.at(-1)!.value,
+    average: values.reduce((sum, item) => sum + item.value, 0) / values.length,
+    min: Math.min(...values.map((item) => item.value)),
+    max: Math.max(...values.map((item) => item.value)),
+    count: values.length,
+    trend,
+  }
+}
+
+function localAnswer(question: string, context: ChatContext) {
+  const q = question.toLocaleLowerCase('es')
+  const moisture = context.metrics.humedad_volumetrica
+  const tension = context.metrics.tension_hidrica
+  const temperature = context.metrics.temperatura_suelo
+  const conductivity = context.metrics.conductividad_aparente
+  const moistureText = moisture.latest === null ? 'No hay lectura de humedad disponible' : `humedad actual ${moisture.latest.toFixed(1)}% VWC (umbral orientativo ${context.agronomy.threshold}%, tendencia ${moisture.trend})`
+  const rainText = `${context.weather.next24hRain.toFixed(1)} mm en 24 h y ${context.weather.next72hRain.toFixed(1)} mm en 72 h`
+  const answer = /lluvia|llover|precipit/.test(q)
+    ? `Para ${context.parcel.plot}, Open-Meteo prevé ${rainText}. ${moistureText}. ${moisture.latest !== null && moisture.latest < context.agronomy.threshold ? 'La humedad ya está por debajo del umbral; no retrases una comprobación de riego solo por esa lluvia.' : context.weather.next24hRain >= 4 ? 'Si la humedad se mantiene por encima del umbral, espera a que pase la lluvia y vuelve a medir.' : 'La lluvia prevista es limitada; decide con la humedad del suelo y la demanda del cultivo.'}`
+    : /hist[oó]ric|evoluci[oó]n|tendencia|sube|baja/.test(q)
+      ? `En los últimos 7 días hay ${moisture.count} lecturas de humedad${moisture.average === null ? '' : `: media ${moisture.average.toFixed(1)}%, mínimo ${moisture.min!.toFixed(1)}% y máximo ${moisture.max!.toFixed(1)}%`}. La tendencia reciente está ${moisture.trend ?? 'sin determinar'}. ${tension.latest === null ? 'No hay serie de tensión hídrica suficiente.' : `La tensión actual es ${tension.latest.toFixed(1)} kPa.`}`
+      : /temperatura|calor|fr[ií]o|helada|estr[eé]s/.test(q)
+        ? `Para ${context.parcel.crop}, la temperatura actual del aire es ${context.weather.current?.temperature.toFixed(1) ?? 'no disponible'} °C y la humedad relativa ${context.weather.current?.humidity ?? 'no disponible'}%. ${temperature.latest === null ? 'No hay lectura actual de temperatura del suelo.' : `El suelo está a ${temperature.latest.toFixed(1)} °C.`} Revisa especialmente los máximos previstos y confirma el estado del cultivo en campo antes de tratar.`
+        : /salin|conductiv|fertirrig/.test(q)
+          ? conductivity.latest === null ? 'No hay lectura de conductividad aparente disponible en este periodo. No conviene inferir salinidad sin ese dato; revisa también la conductividad del agua y el drenaje.' : `La conductividad aparente actual es ${conductivity.latest.toFixed(2)} dS/m (media ${conductivity.average!.toFixed(2)}, rango ${conductivity.min!.toFixed(2)}–${conductivity.max!.toFixed(2)} dS/m). Interpreta el valor con el tipo de suelo y la calibración del equipo; evita cambiar la fertirrigación por una lectura aislada.`
+          : moisture.latest === null
+            ? `No puedo confirmar si conviene regar en ${context.parcel.plot}: no hay lectura actual de humedad. Previsión: ${rainText}. Comprueba conectividad/lectura y verifica la humedad en campo antes de programar un riego.`
+            : `${context.parcel.plot} (${context.parcel.crop}): ${moistureText}. ${tension.latest === null ? 'No hay tensión hídrica actual.' : `Tensión: ${tension.latest.toFixed(1)} kPa.`} ${context.agronomy.recommendation.text} Previsión de lluvia: ${rainText}. ${context.agronomy.historySufficient ? `El histórico reciente contiene ${moisture.count} medidas.` : 'El histórico es insuficiente; esta recomendación es orientativa.'}`
+  const dataWarnings = [moisture.count < 3 ? 'El histórico de humedad es limitado.' : null, context.source.weather !== 'Open-Meteo' ? 'La meteorología procede del fallback local.' : null].filter(Boolean)
+  return `${answer}${dataWarnings.length ? `\n\nNota de datos: ${dataWarnings.join(' ')}` : ''}`
+}
+
+async function generateWithOpenAi(apiKey: string, question: string, history: ChatMessage[], context: ChatContext) {
+  const instructions = `Eres un asistente agronómico prudente para agricultores en España. Responde en español claro y directo, usa solo los datos del contexto, cita cifras y unidades, distingue medición de estimación, avisa si faltan datos y nunca inventes. Da consejos accionables y no afirmes que una lectura sustituye una inspección agronómica. Contexto estructurado actual (fuente de verdad): ${JSON.stringify(context)}`
+  const transcript = [...history.slice(-8), { role: 'user' as const, content: question }].map((item) => `${item.role === 'assistant' ? 'Asistente' : 'Agricultor'}: ${item.content}`).join('\n\n')
+  const response = await fetch('https://api.openai.com/v1/responses', {
+    method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({
+      model: process.env.OPENAI_MODEL?.trim() || 'gpt-4o-mini', instructions, input: transcript, max_output_tokens: 500,
+    }),
+  })
+  if (!response.ok) throw new Error('OpenAI no disponible')
+  const payload = await response.json()
+  const text = typeof payload.output_text === 'string'
+    ? payload.output_text
+    : payload.output?.flatMap((item: { content?: Array<{ type?: string; text?: string }> }) => item.content ?? []).filter((item: { type?: string }) => item.type === 'output_text').map((item: { text?: string }) => item.text ?? '').join('')
+  if (typeof text !== 'string' || !text.trim()) throw new Error('Respuesta vacía de OpenAI')
+  return text.trim()
+}
+
+async function generateWithGemini(apiKey: string, question: string, history: ChatMessage[], context: ChatContext) {
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash'
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, signal: AbortSignal.timeout(15_000),
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: `Eres un asistente agronómico prudente para agricultores en España. Responde en español claro y directo, usa solo los datos del contexto, cita cifras y unidades, distingue medición de estimación, avisa si faltan datos y nunca inventes. Da consejos accionables. Contexto estructurado actual (fuente de verdad): ${JSON.stringify(context)}` }] },
+      contents: [...history.slice(-8).map((item) => ({ role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: item.content }] })), { role: 'user', parts: [{ text: question }] }],
+      generationConfig: { temperature: 0.25, maxOutputTokens: 500 },
+    }),
+  })
+  if (!response.ok) throw new Error('Gemini no disponible')
+  const payload = await response.json()
+  const text = payload.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text ?? '').join('').trim()
+  if (typeof text !== 'string' || !text) throw new Error('Respuesta vacía de Gemini')
+  return text
+}
+
+async function buildContext(probeId: string): Promise<ChatContext> {
+  const probe = hydroBallProbes.find((item) => item.id === probeId)!
+  const now = new Date()
+  const from = new Date(now.getTime() - 7 * 86400000)
+  let snapshot: DenodlSnapshot
+  try { snapshot = await fetchDenodlSnapshot(from.toISOString(), now.toISOString(), probe.id) }
+  catch { snapshot = { source: 'demo', series: {}, coordinates: null, statusCriteria: { source: 'fallback', ranges: {} } } }
+  const coordinates = resolveProbeCoordinates(probe, snapshot)
+  let forecastDays: ForecastWeatherDay[] | null = null
+  let currentWeather: WeatherForecast['current']
+  let next24hRain: number | null = null
+  try {
+    const url = new URL('https://api.open-meteo.com/v1/forecast')
+    url.search = new URLSearchParams({ latitude: String(coordinates.latitude), longitude: String(coordinates.longitude), current: 'temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m', hourly: 'precipitation', daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_mean,et0_fao_evapotranspiration', forecast_days: '7', timezone: 'auto' }).toString()
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000), next: { revalidate: 1800 } })
+    if (response.ok) {
+      const payload = await response.json()
+      const daily = payload.daily
+      const days = (daily?.time ?? []).map((date: string, index: number) => ({ date, temperatureMax: Number(daily.temperature_2m_max?.[index]) || 0, temperatureMin: Number(daily.temperature_2m_min?.[index]) || 0, rain: Number(daily.precipitation_sum?.[index]) || 0, humidity: Number.isFinite(Number(daily.relative_humidity_2m_mean?.[index])) ? Number(daily.relative_humidity_2m_mean[index]) : null, et0: Number(daily.et0_fao_evapotranspiration?.[index]) || 0 })) as ForecastWeatherDay[]
+      if (days.length) {
+        forecastDays = days
+        currentWeather = payload.current ? { time: payload.current.time, temperature: Number(payload.current.temperature_2m) || 0, apparentTemperature: Number(payload.current.temperature_2m) || 0, humidity: Number(payload.current.relative_humidity_2m) || 0, precipitation: Number(payload.current.precipitation) || 0, wind: Number(payload.current.wind_speed_10m) || 0, code: 0 } : undefined
+        const hourly = (payload.hourly?.time ?? []).slice(0, 24).map((_time: string, index: number) => Number(payload.hourly.precipitation?.[index]) || 0)
+        next24hRain = hourly.reduce((sum: number, value: number) => sum + value, 0)
+      }
+    }
+  } catch { /* Local fallback below keeps the assistant available. */ }
+  const fallbackDays = Array.from({ length: 7 }, (_, index) => {
+    const day = demoWeatherForecast[index % demoWeatherForecast.length]
+    return { date: index < demoWeatherForecast.length ? day.day : `Día ${index + 1}`, temperatureMax: day.temperature, temperatureMin: day.temperature - 7, rain: day.rain, humidity: null, et0: day.evapotranspiration ?? 3 }
+  })
+  const normalizedWeather = forecastDays ?? fallbackDays
+  const agronomy = createAiForecast({ probe, snapshot, weather: normalizedWeather, weatherSource: forecastDays ? 'open-meteo' : 'fallback', coordinates })
+  const keys: DenodlMeasurementKey[] = ['humedad_volumetrica', 'tension_hidrica', 'temperatura_suelo', 'conductividad_aparente', 'conductividad_poro']
+  const metrics = Object.fromEntries(keys.map((key) => [key, summarize(snapshot.series[key] ?? [])])) as ChatContext['metrics']
+  return {
+    parcel: { name: probe.plot, farm: probe.farm, plot: probe.plot, crop: probe.crop, latitude: coordinates.latitude, longitude: coordinates.longitude, coordinateSource: coordinates.source },
+    period: 'Últimos 7 días; meteorología actual y previsión a 7 días', source: { soil: snapshot.source === 'denodl' ? 'DENODL' : 'Sin lecturas DENODL; fallback disponible', weather: forecastDays ? 'Open-Meteo' : 'Fallback local' },
+    metrics, weather: { current: currentWeather, next24hRain: next24hRain ?? normalizedWeather[0]?.rain ?? 0, next72hRain: normalizedWeather.slice(0, 3).reduce((sum, day) => sum + day.rain, 0), days: normalizedWeather }, agronomy,
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json()
+    const probeId = typeof body.probeId === 'string' ? body.probeId : ''
+    const message = typeof body.message === 'string' ? body.message.trim().slice(0, 1200) : ''
+    if (!hydroBallProbes.some((probe) => probe.id === probeId)) return NextResponse.json({ error: 'Parcela no válida.' }, { status: 400 })
+    if (!message) return NextResponse.json({ error: 'Escribe una pregunta para continuar.' }, { status: 400 })
+    const rawHistory: unknown[] = Array.isArray(body.history) ? body.history : []
+    const history: ChatMessage[] = rawHistory.filter((item: unknown): item is ChatMessage => {
+      if (!item || typeof item !== 'object') return false
+      const candidate = item as Partial<ChatMessage>
+      return (candidate.role === 'user' || candidate.role === 'assistant') && typeof candidate.content === 'string'
+    }).slice(-8).map((item: ChatMessage) => ({ role: item.role, content: item.content.slice(0, 1200) }))
+    const context = await buildContext(probeId)
+    const apiKeyOpenAi = process.env.OPENAI_API_KEY?.trim()
+    const apiKeyGemini = process.env.GEMINI_API_KEY?.trim()
+    let answer: string
+    let provider: 'openai' | 'gemini' | 'local' = 'local'
+    try {
+      if (apiKeyOpenAi) { answer = await generateWithOpenAi(apiKeyOpenAi, message, history, context); provider = 'openai' }
+      else if (apiKeyGemini) { answer = await generateWithGemini(apiKeyGemini, message, history, context); provider = 'gemini' }
+      else answer = localAnswer(message, context)
+    } catch {
+      answer = localAnswer(message, context)
+    }
+    return NextResponse.json({ answer, provider, context: { parcel: `${context.parcel.farm} · ${context.parcel.plot} · ${context.parcel.crop}`, period: context.period, soilSource: context.source.soil, weatherSource: context.source.weather } }, { headers: { 'Cache-Control': 'no-store' } })
+  } catch {
+    return NextResponse.json({ error: 'No se pudo procesar la pregunta. Inténtalo de nuevo.' }, { status: 400 })
+  }
+}

@@ -7,6 +7,7 @@ import { Activity, Bell, Check, ChevronDown, Cloud, CloudRain, Droplets, Leaf, M
 import { createDenodlHydroBallSource, createOpenMeteoForecastSource, demoWeatherForecast, hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type HydroBallProbe, type WeatherDay } from '@/lib/smartsoil-data'
 import { AiForecastView, IrrigationPlanView, ParcelsView, ReportsView, WeatherView } from '@/components/dashboard-views'
 import type { AiForecastResult } from '@/lib/ai-forecast'
+import { AgronomicChat } from '@/components/agronomic-chat'
 function DecisionKpi({ icon: Icon, label, value, unit, detail, tone = 'green' }: { icon: typeof Droplets; label: string; value: string; unit?: string; detail: string; tone?: string }) {
   return <article className={`metric-card decision-kpi metric-${tone}`}><div className="metric-top"><div className="metric-icon"><Icon size={17} strokeWidth={1.8}/></div><span className="metric-context">{label}</span></div><div className="metric-reading"><strong>{value}</strong>{unit && <span>{unit}</span>}</div><p className="kpi-detail">{detail}</p></article>
 }
@@ -192,6 +193,7 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
         {activeView === 'parcelas' && <ParcelsView probes={probeOptions} snapshots={allProbeData ?? []} loading={allProbesLoading} selectedProbeId={selectedProbeId} onSelect={setSelectedProbeId}/>}
         {activeView === 'informes' && <ReportsView probes={probeOptions} snapshots={allProbeData ?? []} selectedProbe={selectedProbe} recommendations={recommendations}/>}
       </div>
+      <AgronomicChat probe={selectedProbe}/>
     </div>
   </main>
 }
