@@ -7,6 +7,7 @@ export type ForecastWeatherDay = {
   rain: number
   humidity: number | null
   et0: number
+  windMax?: number
 }
 
 export type MoistureProjection = {
@@ -32,27 +33,63 @@ export type AiForecastResult = {
   projection: MoistureProjection[]
   alerts: string[]
   recommendation: { text: string; waterLitresPerM2: number; reason: string }
+  training: { moistureReadings: number; distinctSoilDays: number; weatherDays: number; rainResponsePerMm: number; et0Sensitivity: number; detectedIrrigationEvents: number; recentResidualPerDay: number; sensorReadings: Record<keyof NonNullable<DenodlSnapshot['series']>, number> }
 }
 
 export function createAiForecast(input: {
   probe: HydroBallProbe
   snapshot: DenodlSnapshot
   weather: ForecastWeatherDay[]
+  historicalWeather?: ForecastWeatherDay[]
   weatherSource: 'open-meteo' | 'fallback'
   coordinates: AiForecastResult['coordinates']
 }): AiForecastResult {
   const { probe, snapshot, weather } = input
   const history = (snapshot.series.humedad_volumetrica ?? [])
     .filter((point): point is typeof point & { timestamp: string } => point.timestamp !== null && Number.isFinite(point.value))
-    .slice(-168)
+    .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
   const measuredMoisture = history.at(-1)?.value ?? null
   const threshold = probe.crop.toLowerCase().includes('tomate') ? 22 : probe.crop.toLowerCase().includes('cerezo') ? 18 : 20
-  const historySufficient = history.length >= 3 && Date.parse(history.at(-1)?.timestamp ?? '') > Date.parse(history[0]?.timestamp ?? '')
+  const dailySoil = new Map<string, number[]>()
+  for (const point of history) {
+    const date = point.timestamp.slice(0, 10)
+    dailySoil.set(date, [...(dailySoil.get(date) ?? []), point.value])
+  }
+  const dailyMoisture = [...dailySoil.entries()].map(([date, values]) => ({ date, moisture: values.reduce((sum, value) => sum + value, 0) / values.length })).sort((a, b) => a.date.localeCompare(b.date))
+  const historySufficient = dailyMoisture.length >= 3
+  const seriesAnalysis = (key: keyof NonNullable<DenodlSnapshot['series']>) => {
+    const readings = (snapshot.series[key] ?? []).filter((point): point is typeof point & { timestamp: string } => point.timestamp !== null).sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+    const recent = readings.filter((point) => Date.parse(point.timestamp) >= Date.now() - 14 * 86400000)
+    const average = readings.length ? readings.reduce((sum, point) => sum + point.value, 0) / readings.length : null
+    if (recent.length < 2) return { trend: 0, average, latest: readings.at(-1)?.value ?? null }
+    const spanDays = Math.max(0.1, (Date.parse(recent.at(-1)!.timestamp) - Date.parse(recent[0].timestamp)) / 86400000)
+    return { trend: (recent.at(-1)!.value - recent[0].value) / spanDays, average, latest: readings.at(-1)?.value ?? null }
+  }
+  const tensionHistory = seriesAnalysis('tension_hidrica')
+  const soilTemperatureHistory = seriesAnalysis('temperatura_suelo')
+  const apparentConductivityHistory = seriesAnalysis('conductividad_aparente')
+  const poreConductivityHistory = seriesAnalysis('conductividad_poro')
+
+  const weatherByDate = new Map((input.historicalWeather ?? []).map((day) => [day.date, day]))
+  const dailyChanges = dailyMoisture.slice(1).flatMap((point, index) => {
+    const previous = dailyMoisture[index]
+    const day = weatherByDate.get(point.date)
+    return day ? [{ date: point.date, delta: point.moisture - previous.moisture, rain: day.rain, et0: day.et0, temperature: day.temperatureMax, humidity: day.humidity, wind: day.windMax ?? 0 }] : []
+  })
+  const rainEvents = dailyChanges.filter((day) => day.rain >= 1 && day.delta > 0)
+  const rainResponsePerMm = rainEvents.length ? Math.max(0.05, Math.min(1.5, rainEvents.reduce((sum, day) => sum + day.delta / day.rain, 0) / rainEvents.length)) : 0.55
+  const dryDays = dailyChanges.filter((day) => day.rain < 1 && day.et0 > 0.5 && day.delta < 0 && day.delta > -8)
+  const et0Sensitivity = dryDays.length ? Math.max(0.05, Math.min(1.5, dryDays.reduce((sum, day) => sum + -day.delta / day.et0, 0) / dryDays.length)) : 0.22
+  const detectedIrrigationEvents = dailyChanges.filter((day) => day.rain < 1 && day.delta >= 2.5).length
+  const calibrationDays = dailyChanges.filter((day) => day.rain < 1 && day.delta < 2.5).slice(-30)
+  const recentResidualPerDay = calibrationDays.length ? Math.max(-0.75, Math.min(0.75, calibrationDays.reduce((sum, day) => sum + (day.delta + day.et0 * et0Sensitivity), 0) / calibrationDays.length)) : 0
 
   let observedSlope = 0
   if (historySufficient) {
-    const origin = Date.parse(history[0].timestamp)
-    const points = history.map((point) => ({ x: (Date.parse(point.timestamp) - origin) / 86_400_000, y: point.value }))
+    const recent = history.filter((point) => Date.parse(point.timestamp) >= Date.now() - 14 * 86_400_000)
+    const trendPoints = recent.length >= 3 ? recent : history
+    const origin = Date.parse(trendPoints[0].timestamp)
+    const points = trendPoints.map((point) => ({ x: (Date.parse(point.timestamp) - origin) / 86_400_000, y: point.value }))
     const meanX = points.reduce((sum, point) => sum + point.x, 0) / points.length
     const meanY = points.reduce((sum, point) => sum + point.y, 0) / points.length
     const denominator = points.reduce((sum, point) => sum + (point.x - meanX) ** 2, 0)
@@ -61,17 +98,28 @@ export function createAiForecast(input: {
   }
 
   const latest = measuredMoisture ?? threshold + 6
-  const effectiveRain = 0.55
+  const effectiveRain = rainResponsePerMm
   const projection: MoistureProjection[] = history.slice(-24).map((point) => ({
     time: point.timestamp!, label: new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(point.timestamp!)),
     historical: point.value, projected: null, lower: null, upper: null, kind: 'history',
   }))
   let projected = latest
+  if (measuredMoisture !== null) {
+    projection.push({ time: new Date().toISOString(), label: 'Ahora', historical: measuredMoisture, projected: measuredMoisture, lower: measuredMoisture, upper: measuredMoisture, kind: 'forecast' })
+  }
   const start = new Date()
   weather.slice(0, 7).forEach((day, index) => {
     const rainfallGain = Math.min(4, day.rain * effectiveRain)
-    const etLoss = -day.et0 * 0.22
-    const dailyTrend = historySufficient ? observedSlope * 0.65 + etLoss * 0.35 : etLoss
+    const temperatureFactor = day.temperatureMax > 28 ? Math.min(1.3, 1 + (day.temperatureMax - 28) * 0.02) : 1
+    const windFactor = day.windMax && day.windMax > 15 ? Math.min(1.2, 1 + (day.windMax - 15) * 0.01) : 1
+    const humidityFactor = day.humidity === null ? 1 : Math.max(0.9, Math.min(1.15, 1 + (55 - day.humidity) * 0.003))
+    const tensionValue = tensionHistory.latest ?? 0
+    const tensionFactor = tensionValue > 50 || tensionHistory.trend > 2 || (tensionHistory.average ?? 0) > 40 ? 1.15 : tensionValue > 30 || tensionHistory.trend > 0.8 || (tensionHistory.average ?? 0) > 25 ? 1.08 : 1
+    const soilTemp = soilTemperatureHistory.latest
+    const soilTemperatureFactor = soilTemp !== null && soilTemp > 28 ? Math.min(1.15, 1 + (soilTemp - 28) * 0.015 + Math.max(0, soilTemperatureHistory.trend) * 0.01) : 1
+    const etLoss = -day.et0 * et0Sensitivity * temperatureFactor * windFactor * humidityFactor * tensionFactor * soilTemperatureFactor
+    const trendCorrection = historySufficient ? recentResidualPerDay : observedSlope * 0.25
+    const dailyTrend = trendCorrection + etLoss
     projected = Math.max(0, Math.min(75, projected + dailyTrend + rainfallGain))
     const when = new Date(start.getTime() + (index + 1) * 86_400_000)
     const uncertainty = (historySufficient ? 0.8 : 2.5) * Math.sqrt(index + 1)
@@ -86,7 +134,11 @@ export function createAiForecast(input: {
   const alerts: string[] = []
   const crossing = projection.find((point) => point.kind === 'forecast' && point.lower !== null && point.lower <= threshold)
   if (crossing) alerts.push(`Déficit hídrico previsto hacia ${crossing.label} si no se riega.`)
-  if (probe.crop.toLowerCase().includes('tomate') && weather.slice(0, 3).some((day) => day.temperatureMax >= 35)) alerts.push('Riesgo de estrés térmico para el tomate en las próximas 72 horas.')
+  if (weather.slice(0, 3).some((day) => day.temperatureMax >= (probe.crop.toLowerCase().includes('tomate') ? 35 : 38))) alerts.push(`Riesgo de estrés térmico para ${probe.crop} en las próximas 72 horas.`)
+  const latestTension = snapshot.series.tension_hidrica?.at(-1)?.value
+  if ((apparentConductivityHistory.latest !== null && apparentConductivityHistory.latest >= 2.5) || (poreConductivityHistory.latest !== null && poreConductivityHistory.latest >= 3)) alerts.push('Conductividad elevada: revisar salinidad, drenaje y calidad del agua antes de ajustar fertirrigacion.')
+  else if (apparentConductivityHistory.trend > 0.1 || poreConductivityHistory.trend > 0.1) alerts.push('La conductividad está aumentando en las últimas lecturas; vigila drenaje, agua y fertirrigación.')
+  if (latestTension !== undefined && latestTension >= 50) alerts.push(`Tensión hídrica elevada: ${latestTension.toFixed(1)} kPa.`)
   const nextRain = weather.slice(0, 3).reduce((sum, day) => sum + day.rain, 0)
   if (nextRain >= 8) alerts.push(`Ahorro potencial de riego: ${nextRain.toFixed(1)} mm de lluvia previstos en 72 horas.`)
   if (!historySufficient) alerts.push('Histórico corto: proyección orientativa basada en ET₀ y lluvia, con banda de confianza ampliada.')
@@ -95,7 +147,7 @@ export function createAiForecast(input: {
   const target = threshold + 5
   const rainCredit = weather.slice(0, 2).reduce((sum, day) => sum + day.rain * effectiveRain, 0)
   const measuredTension = snapshot.series.tension_hidrica?.at(-1)?.value ?? null
-  const forecastStressSoon = projection.some((point, index) => index < 2 && point.kind === 'forecast' && point.lower !== null && point.lower <= threshold)
+  const forecastStressSoon = projection.filter((point) => point.kind === 'forecast').filter((_, index) => index < 3).some((point) => point.lower !== null && point.lower <= threshold)
   const irrigationNeeded = measuredMoisture !== null && (measuredMoisture < threshold || (measuredTension !== null && measuredTension >= 50) || forecastStressSoon)
   const waterLitresPerM2 = !irrigationNeeded || measuredMoisture === null ? 0 : Number(Math.max(0, (target - measuredMoisture) * 3 - rainCredit).toFixed(1))
   const recommendation = measuredMoisture === null
@@ -107,6 +159,7 @@ export function createAiForecast(input: {
   return {
     probeId: probe.id, crop: probe.crop, source: historySufficient ? 'model' : 'fallback', historySufficient,
     measuredMoisture, threshold, coordinates: input.coordinates, weatherSource: input.weatherSource,
-    history: history.map((point) => ({ time: point.timestamp, value: point.value })), projection, alerts, recommendation,
+    history: history.slice(-168).map((point) => ({ time: point.timestamp, value: point.value })), projection, alerts, recommendation,
+    training: { moistureReadings: history.length, distinctSoilDays: dailyMoisture.length, weatherDays: dailyChanges.length, rainResponsePerMm: Number(rainResponsePerMm.toFixed(3)), et0Sensitivity: Number(et0Sensitivity.toFixed(3)), detectedIrrigationEvents, recentResidualPerDay: Number(recentResidualPerDay.toFixed(3)), sensorReadings: { humedad_volumetrica: history.length, tension_hidrica: snapshot.series.tension_hidrica?.length ?? 0, temperatura_suelo: snapshot.series.temperatura_suelo?.length ?? 0, conductividad_aparente: snapshot.series.conductividad_aparente?.length ?? 0, conductividad_poro: snapshot.series.conductividad_poro?.length ?? 0 } },
   }
 }

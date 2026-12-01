@@ -9,63 +9,71 @@ export const revalidate = 0
 function fallbackWeather(): ForecastWeatherDay[] {
   return Array.from({ length: 7 }, (_, index) => {
     const source = demoWeatherForecast[index % demoWeatherForecast.length]
-    return {
-      date: index < demoWeatherForecast.length ? source.day : `Día ${index + 1}`,
-      temperatureMax: source.temperature,
-      temperatureMin: source.temperature - 7,
-      rain: source.rain,
-      humidity: null,
-      et0: source.evapotranspiration ?? 3,
-    }
+    return { date: index < demoWeatherForecast.length ? source.day : `Día ${index + 1}`, temperatureMax: source.temperature, temperatureMin: source.temperature - 7, rain: source.rain, humidity: null, et0: source.evapotranspiration ?? 3, windMax: 10 }
   })
 }
 
+function mapDaily(payload: { daily?: Record<string, unknown> }): ForecastWeatherDay[] {
+  const daily = payload.daily
+  if (!Array.isArray(daily?.time)) return []
+  return daily.time.map((date: string, index: number) => ({
+    date, temperatureMax: Number((daily.temperature_2m_max as number[] | undefined)?.[index]) || 0,
+    temperatureMin: Number((daily.temperature_2m_min as number[] | undefined)?.[index]) || 0,
+    rain: Number((daily.precipitation_sum as number[] | undefined)?.[index]) || 0,
+    humidity: Number.isFinite(Number((daily.relative_humidity_2m_mean as number[] | undefined)?.[index])) ? Number((daily.relative_humidity_2m_mean as number[])[index]) : null,
+    et0: Number((daily.et0_fao_evapotranspiration as number[] | undefined)?.[index]) || 0,
+    windMax: Number((daily.wind_speed_10m_max as number[] | undefined)?.[index]) || 0,
+  }))
+}
+
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url)
-  const probeId = searchParams.get('probeId')?.trim()
+  const probeId = new URL(request.url).searchParams.get('probeId')?.trim()
   const probe = hydroBallProbes.find((item) => item.id === probeId)
-  if (!probe) return NextResponse.json({ error: 'La sonda solicitada no está configurada.' }, { status: 400 })
+  if (!probe) return NextResponse.json({ error: 'La parcela solicitada no está configurada.' }, { status: 400 })
 
   const now = new Date()
-  const from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString()
+  const from = new Date('1950-01-01T00:00:00.000Z')
   let snapshot: DenodlSnapshot
-  try {
-    snapshot = await fetchDenodlSnapshot(from, now.toISOString(), probe.id)
-  } catch {
-    snapshot = { source: 'demo' as const, series: {}, coordinates: null, statusCriteria: { source: 'fallback' as const, ranges: {} } }
-  }
+  try { snapshot = await fetchDenodlSnapshot(from.toISOString(), now.toISOString(), probe.id) }
+  catch { snapshot = { source: 'demo', series: {}, coordinates: null, statusCriteria: { source: 'fallback', ranges: {} } } }
 
-  const resolved = resolveProbeCoordinates(probe, snapshot)
-  let weather: ForecastWeatherDay[] = fallbackWeather()
+  const coordinates = resolveProbeCoordinates(probe, snapshot)
+  let forecast = fallbackWeather()
+  let historicalWeather: ForecastWeatherDay[] = []
   let weatherSource: 'open-meteo' | 'fallback' = 'fallback'
-  const apiUrl = new URL('https://api.open-meteo.com/v1/forecast')
-  apiUrl.search = new URLSearchParams({
-    latitude: String(resolved.latitude), longitude: String(resolved.longitude),
-    daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_mean,et0_fao_evapotranspiration',
-    forecast_days: '7', timezone: 'auto',
+  const forecastUrl = new URL('https://api.open-meteo.com/v1/forecast')
+  forecastUrl.search = new URLSearchParams({
+    latitude: String(coordinates.latitude), longitude: String(coordinates.longitude),
+    daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_mean,wind_speed_10m_max,et0_fao_evapotranspiration',
+    past_days: '7', forecast_days: '7', timezone: 'auto',
   }).toString()
 
   try {
-    const response = await fetch(apiUrl, { signal: AbortSignal.timeout(8000), next: { revalidate: 1800 } })
-    if (response.ok) {
-      const payload = await response.json()
-      const daily = payload.daily
-      if (Array.isArray(daily?.time) && Array.isArray(daily?.temperature_2m_max) && Array.isArray(daily?.precipitation_sum)) {
-        weather = daily.time.map((date: string, index: number) => ({
-          date,
-          temperatureMax: Number(daily.temperature_2m_max[index]) || 0,
-          temperatureMin: Number(daily.temperature_2m_min?.[index]) || 0,
-          rain: Number(daily.precipitation_sum[index]) || 0,
-          humidity: Number.isFinite(Number(daily.relative_humidity_2m_mean?.[index])) ? Number(daily.relative_humidity_2m_mean[index]) : null,
-          et0: Number(daily.et0_fao_evapotranspiration?.[index]) || 0,
-        }))
-        weatherSource = 'open-meteo'
-      }
+    const firstMeasurement = Object.values(snapshot.series).flatMap((readings) => readings ?? []).map((reading) => reading.timestamp).filter((timestamp): timestamp is string => timestamp !== null).sort()[0]
+    const startDate = firstMeasurement?.slice(0, 10) ?? new Date(now.getTime() - 365 * 86400000).toISOString().slice(0, 10)
+    const endDate = new Date(now.getTime() - 5 * 86400000).toISOString().slice(0, 10)
+    const archiveUrl = new URL('https://archive-api.open-meteo.com/v1/archive')
+    archiveUrl.search = new URLSearchParams({
+      latitude: String(coordinates.latitude), longitude: String(coordinates.longitude), start_date: startDate, end_date: endDate,
+      daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_mean,wind_speed_10m_max,et0_fao_evapotranspiration', timezone: 'auto',
+    }).toString()
+    const [forecastResult, archiveResult] = await Promise.allSettled([
+      fetch(forecastUrl, { signal: AbortSignal.timeout(15_000), next: { revalidate: 1800 } }),
+      startDate <= endDate ? fetch(archiveUrl, { signal: AbortSignal.timeout(20_000), next: { revalidate: 86400 } }) : Promise.resolve(null),
+    ])
+    const forecastResponse = forecastResult.status === 'fulfilled' ? forecastResult.value : null
+    const archiveResponse = archiveResult.status === 'fulfilled' ? archiveResult.value : null
+    if (forecastResponse?.ok) {
+      const payload = await forecastResponse.json()
+      const allDays = mapDaily(payload)
+      forecast = allDays.filter((day) => day.date >= now.toISOString().slice(0, 10)).slice(0, 7)
+      if (forecast.length) weatherSource = 'open-meteo'
     }
+    if (archiveResponse?.ok) historicalWeather = mapDaily(await archiveResponse.json())
   } catch {
-    // The local weather fallback keeps the model available when Open-Meteo is unreachable.
+    // Keep a useful forecast when an archive query is unavailable or too large.
   }
 
-  const result = createAiForecast({ probe, snapshot, weather, weatherSource, coordinates: resolved })
+  const result = createAiForecast({ probe, snapshot, weather: forecast, historicalWeather, weatherSource, coordinates })
   return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } })
 }
