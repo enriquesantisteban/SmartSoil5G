@@ -81,6 +81,17 @@ export type DenodlSnapshot = {
 }
 export type DenodlSoilMetadata = Pick<DenodlSnapshot, 'statusCriteria' | 'soilProfile' | 'curveMeasures'>
 
+export function getCropMoistureThreshold(crop: string, forecast: WeatherForecast, soilProfile?: DenodlSoilProfile): number {
+  if (soilProfile?.refillPoint !== undefined) return soilProfile.refillPoint
+  const cropName = crop.toLowerCase()
+  const cropThreshold = cropName.includes('tomate') ? 22 : cropName.includes('cerezo') ? 18 : 20
+  const expectedRain = forecast.days.slice(0, 3).reduce((sum, day) => sum + day.rain, 0)
+  const peakEt = Math.max(0, ...forecast.days.map((day) => day.evapotranspiration ?? 0))
+  const highDemandWithoutRain = forecast.source === 'open-meteo' && peakEt >= 5 && expectedRain < 2
+  // Raise the estimated irrigation trigger slightly only under forecast high atmospheric demand.
+  return cropThreshold + (highDemandWithoutRain ? 1 : 0)
+}
+
 export function resolveProbeCoordinates(probe: HydroBallProbe, snapshot?: DenodlSnapshot) {
   const live = snapshot?.coordinates
   if (live && live.latitude !== 0 && live.longitude !== 0 && Math.abs(live.latitude) <= 90 && Math.abs(live.longitude) <= 180) {

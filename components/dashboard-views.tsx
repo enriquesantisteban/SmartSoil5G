@@ -5,7 +5,7 @@ import useSWR from 'swr'
 import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { AlertTriangle, Check, CheckCircle2, CloudRain, Download, Droplets, MapPin, Printer, Thermometer, Wind, Zap } from 'lucide-react'
 import type { AiForecastResult } from '@/lib/ai-forecast'
-import { resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot, type HydroBallProbe, type WeatherDay, type WeatherForecast } from '@/lib/smartsoil-data'
+import { getCropMoistureThreshold, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot, type HydroBallProbe, type WeatherDay, type WeatherForecast } from '@/lib/smartsoil-data'
 
 type ProbeSnapshot = { probe: HydroBallProbe; snapshot: DenodlSnapshot }
 type MetricAggregate = { average: number; min: number; max: number; count: number } | null
@@ -123,7 +123,7 @@ export function ParcelsView({ probe, snapshot, loading, forecast }: {
   const temperature = valueOf(snapshot, 'temperatura_suelo')
   const conductivity = valueOf(snapshot, 'conductividad_poro') ?? valueOf(snapshot, 'conductividad_aparente')
   const latest = Object.values(snapshot?.series ?? {}).flat().filter((reading) => reading?.timestamp).sort((a, b) => (b?.timestamp ?? '').localeCompare(a?.timestamp ?? ''))[0]?.timestamp
-  const threshold = snapshot?.soilProfile?.refillPoint ?? (probe.crop.toLowerCase().includes('tomate') ? 22 : probe.crop.toLowerCase().includes('cerezo') ? 18 : 20)
+  const threshold = getCropMoistureThreshold(probe.crop, forecast, snapshot?.soilProfile)
   const tensionByTimestamp = new Map((snapshot?.series.tension_hidrica ?? []).filter((reading) => reading.timestamp).map((reading) => [reading.timestamp!, reading.value]))
   const measuredSoilPairs = snapshot?.source === 'denodl' ? (snapshot.series.humedad_volumetrica ?? []).flatMap((reading) => {
     const pairedTension = reading.timestamp ? tensionByTimestamp.get(reading.timestamp) : undefined
