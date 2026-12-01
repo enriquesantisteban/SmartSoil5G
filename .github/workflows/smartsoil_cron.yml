@@ -1,0 +1,33 @@
+name: SmartSoil 5G Ingestion Pipeline
+
+# Se ejecuta automáticamente cada 30 minutos, o de forma manual desde la pestaña Actions
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch: 
+
+jobs:
+  ingest_data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Copiar repositorio al entorno
+        uses: actions/checkout@v4
+
+      - name: Configurar entorno de Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Instalar librerías necesarias
+        run: |
+          pip install requests mysql-connector-python
+
+      - name: Ejecutar script de ingesta de datos
+        env:
+          DENODL_API_KEY: ${{ secrets.DENODL_API_KEY }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+        run: |
+          python scripts/ingest.py
