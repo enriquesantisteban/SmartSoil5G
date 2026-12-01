@@ -57,12 +57,23 @@ export type DenodlMeasurementKey =
   | 'conductividad_poro'
 
 export type DenodlReading = { timestamp: string | null; value: number }
-export type DenodlStatusRange = { status: string; min?: number; max?: number }
+export type DenodlStatusRange = { status: string; min?: number; max?: number; optimal?: boolean }
+export type DenodlCurveMeasure = { moisture: number; tension: number }
+export type DenodlSoilProfile = {
+  name: string | null
+  saturation?: number
+  fieldCapacity?: number
+  refillPoint?: number
+  wiltingPoint?: number
+  curveMeasures: DenodlCurveMeasure[]
+}
 export type DenodlSnapshot = {
   source: 'denodl' | 'demo'
   series: Partial<Record<DenodlMeasurementKey, DenodlReading[]>>
   coordinates: { latitude: number; longitude: number } | null
   coordinateSource?: 'denodl' | 'fallback'
+  soilProfile?: DenodlSoilProfile
+  curveMeasures?: DenodlCurveMeasure[]
   statusCriteria: {
     source: 'denodl' | 'fallback'
     ranges: Partial<Record<DenodlMeasurementKey, DenodlStatusRange[]>>

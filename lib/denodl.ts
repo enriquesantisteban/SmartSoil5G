@@ -1,6 +1,6 @@
 import 'server-only'
 
-import type { DenodlMeasurementKey, DenodlSnapshot, DenodlStatusRange } from '@/lib/smartsoil-data'
+import type { DenodlCurveMeasure, DenodlMeasurementKey, DenodlSnapshot, DenodlSoilProfile, DenodlStatusRange } from '@/lib/smartsoil-data'
 
 const DENODL_BASE_URL = 'https://z.denodl.com'
 const SERIES_ALIASES: Record<string, DenodlMeasurementKey> = {
@@ -230,9 +230,9 @@ export function extractDenodlCoordinates(payload: unknown): { latitude: number; 
 
 function normalizeStatusCriteria(payload: unknown): DenodlSnapshot['statusCriteria'] {
   const ranges: DenodlSnapshot['statusCriteria']['ranges'] = {}
-  const typeKeys = ['seriesName', 'variable', 'dataType', 'dataTypeName', 'measurementType', 'sensorType', 'label', 'code', 'name', 'type']
-  const minKeys = ['min', 'minimum', 'minValue', 'valueMin', 'lowerBound', 'from']
-  const maxKeys = ['max', 'maximum', 'maxValue', 'valueMax', 'upperBound', 'to']
+  const typeKeys = ['seriesName', 'variable', 'dataType', 'dataTypeName', 'measurementType', 'sensorType', 'measureLabelName', 'measureLabel', 'label', 'code', 'name', 'type']
+  const minKeys = ['min', 'minimum', 'minValue', 'valueMin', 'lowerBound', 'lowerRange', 'minValueRange', 'from']
+  const maxKeys = ['max', 'maximum', 'maxValue', 'valueMax', 'upperBound', 'upperRange', 'maxValueRange', 'to']
 
   function visit(value: unknown, inheritedKey?: DenodlMeasurementKey) {
     if (Array.isArray(value)) {
@@ -244,11 +244,13 @@ function normalizeStatusCriteria(payload: unknown): DenodlSnapshot['statusCriter
     const key = typeKeys.map((field) => normalizeSeriesKey(value[field])).find((candidate) => candidate !== undefined) ?? inheritedKey
     const min = firstNumber(value, minKeys)
     const max = firstNumber(value, maxKeys)
-    if (key && (min !== undefined || max !== undefined)) {
-      const status = firstString(value, ['status', 'statusName', 'level', 'state', 'criteriaName', 'label']) ?? 'Rango'
+    if (key && (min !== undefined || max !== undefined) && !Array.isArray(value.values)) {
+      const status = firstString(value, ['status', 'statusName', 'level', 'state', 'criteriaName', 'name', 'label']) ?? 'Rango'
       const existing = ranges[key] ?? (ranges[key] = [])
-      existing.push({ status, ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) })
-      return
+      const optimal = typeof value.isOptimalRange === 'boolean'
+        ? value.isOptimalRange
+        : /^(optimal|optimo|optima|ideal)$/i.test(status)
+      existing.push({ status, ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}), optimal })
     }
 
     for (const [field, child] of Object.entries(value)) visit(child, normalizeSeriesKey(field) ?? key)
@@ -258,16 +260,104 @@ function normalizeStatusCriteria(payload: unknown): DenodlSnapshot['statusCriter
   return Object.keys(ranges).length ? { source: 'denodl', ranges } : { source: 'fallback', ranges: EMPTY_RANGES }
 }
 
+function normalizeCurveMeasures(payload: unknown): DenodlCurveMeasure[] {
+  const measures: DenodlCurveMeasure[] = []
+  const moistureKeys = ['soilVolumetricHumidity', 'moisture', 'humidity', 'vwc']
+  const tensionKeys = ['waterTension', 'tension']
+
+  function visit(value: unknown) {
+    if (Array.isArray(value)) {
+      value.forEach(visit)
+      return
+    }
+    if (!isRecord(value)) return
+
+    const moisture = firstNumber(value, moistureKeys)
+    const tension = firstNumber(value, tensionKeys)
+    if (moisture !== undefined && tension !== undefined) {
+      measures.push({ moisture, tension })
+      return
+    }
+    Object.values(value).forEach(visit)
+  }
+
+  visit(payload)
+  return measures.sort((left, right) => left.moisture - right.moisture)
+}
+
+function normalizeSoilProfile(payload: unknown): DenodlSoilProfile | undefined {
+  if (!isRecord(payload) || !Array.isArray(payload.soils)) return undefined
+  const soils = payload.soils.filter(isRecord)
+  if (!soils.length) return undefined
+  const fixedSoil = firstNumber(payload, ['fixedSoil'])
+  const selectedIndex = fixedSoil !== undefined && Number.isInteger(fixedSoil) && fixedSoil >= 1 && fixedSoil <= soils.length
+    ? fixedSoil - 1
+    : 0
+  const soil = soils[selectedIndex]
+  const parameters = Array.isArray(soil.soilTextureParameters) ? soil.soilTextureParameters : []
+  const values: Record<string, number> = {}
+
+  for (const parameter of parameters) {
+    if (!isRecord(parameter) || !Array.isArray(parameter.values)) continue
+    for (const entry of parameter.values) {
+      if (!isRecord(entry)) continue
+      const name = firstString(entry, ['name'])?.trim().toUpperCase()
+      const value = firstNumber(entry, ['value'])
+      if (name && value !== undefined) values[name] = value
+    }
+  }
+
+  const profile: DenodlSoilProfile = {
+    name: firstString(soil, ['soilName', 'name']) ?? null,
+    curveMeasures: normalizeCurveMeasures(soil.curveMeasures),
+  }
+  const parameterKeys: Array<[keyof Pick<DenodlSoilProfile, 'saturation' | 'fieldCapacity' | 'refillPoint' | 'wiltingPoint'>, string[]]> = [
+    ['saturation', ['SATURATION_POINT', 'SATURATION']],
+    ['fieldCapacity', ['FIELD_CAPACITY']],
+    ['refillPoint', ['REFILL_POINT', 'REPLENISHMENT_POINT']],
+    ['wiltingPoint', ['PERMANENT_WILTING_POINT', 'WILTING_POINT']],
+  ]
+  for (const [property, names] of parameterKeys) {
+    const value = names.map((name) => values[name]).find((candidate) => candidate !== undefined)
+    if (value !== undefined) profile[property] = value
+  }
+  return profile.name || Object.keys(values).length || profile.curveMeasures.length ? profile : undefined
+}
+
+function findCropNodeId(payload: unknown, probeId: string, probeAltId?: string): string | undefined {
+  if (!isRecord(payload)) return undefined
+  const tree = payload.tree ?? payload
+  let cropNodeId: string | undefined
+
+  function visit(value: unknown, ancestors: Array<{ id: string; kind: string }>) {
+    if (!isRecord(value) || cropNodeId) return
+    const idValue = value.id ?? value.idNode
+    const id = typeof idValue === 'number' || typeof idValue === 'string' ? String(idValue) : ''
+    const kind = [value.nodeClass, value.nodeType, value.type, value.name]
+      .filter((entry): entry is string => typeof entry === 'string')
+      .join(' ')
+    const matchesProbe = id === probeId || (probeAltId && value.altId === probeAltId)
+    if (matchesProbe) {
+      cropNodeId = [...ancestors].reverse().find((ancestor) => /crop|cultiv/i.test(ancestor.kind))?.id
+      return
+    }
+    const nextAncestors = id ? [...ancestors, { id, kind }] : ancestors
+    if (Array.isArray(value.children)) value.children.forEach((child) => visit(child, nextAncestors))
+  }
+
+  visit(tree, [])
+  return cropNodeId
+}
+
 export function demoDenodlSnapshot(): DenodlSnapshot {
   return { source: 'demo', series: {}, coordinates: null, statusCriteria: { source: 'fallback', ranges: EMPTY_RANGES } }
 }
 
-export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: string, selectedDeviceId?: string): Promise<DenodlSnapshot> {
+export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: string, selectedDeviceId?: string, selectedDeviceAltId?: string): Promise<DenodlSnapshot> {
   const apiKey = process.env.DENODL_API_KEY?.trim()
   const deviceId = selectedDeviceId?.trim() || process.env.DENODL_DEVICE_ID?.trim()
   // DENODL metadata endpoints use the selected device/node ID. A fixed
   // environment value would return the first probe's metadata for every probe.
-  const nodeId = deviceId
   if (!apiKey || !deviceId) return demoDenodlSnapshot()
 
   const headers = { Accept: 'application/json', Authorization: `Bearer ${apiKey}` }
@@ -275,24 +365,38 @@ export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: stri
   const dataUrl = new URL(`/dapi/v2/data/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL)
   dataUrl.search = new URLSearchParams({ datetimeFrom, datetimeTo }).toString()
 
-  const [dataResult, geometryResult, criteriaResult] = await Promise.allSettled([
+  const [dataResult, geometryResult, criteriaResult, treeResult, curveResult] = await Promise.allSettled([
     fetch(dataUrl, requestOptions),
-    nodeId ? fetch(new URL(`/dapi/v2/geom/${encodeURIComponent(nodeId)}`, DENODL_BASE_URL), requestOptions) : Promise.resolve(null),
-    nodeId ? fetch(new URL(`/dapi/v2/nodeStatusCriterias/${encodeURIComponent(nodeId)}`, DENODL_BASE_URL), requestOptions) : Promise.resolve(null),
+    fetch(new URL(`/dapi/v2/geom/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL), requestOptions),
+    fetch(new URL(`/dapi/v2/nodeStatusCriterias/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL), requestOptions),
+    fetch(new URL('/dapi/v2/tree', DENODL_BASE_URL), requestOptions),
+    fetch(new URL(`/dapi/v2/hydroballCurveMeasures/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL), requestOptions),
   ])
 
   const dataResponse = dataResult.status === 'fulfilled' ? dataResult.value : null
   const geometryResponse = geometryResult.status === 'fulfilled' ? geometryResult.value : null
   const criteriaResponse = criteriaResult.status === 'fulfilled' ? criteriaResult.value : null
-  const [dataPayload, geometryPayload, criteriaPayload] = await Promise.all([
+  const treeResponse = treeResult.status === 'fulfilled' ? treeResult.value : null
+  const curveResponse = curveResult.status === 'fulfilled' ? curveResult.value : null
+  const [dataPayload, geometryPayload, criteriaPayload, treePayload, curvePayload] = await Promise.all([
     dataResponse?.ok ? dataResponse.json().catch(() => null) : Promise.resolve(null),
     geometryResponse?.ok ? geometryResponse.json().catch(() => null) : Promise.resolve(null),
     criteriaResponse?.ok ? criteriaResponse.json().catch(() => null) : Promise.resolve(null),
+    treeResponse?.ok ? treeResponse.json().catch(() => null) : Promise.resolve(null),
+    curveResponse?.ok ? curveResponse.json().catch(() => null) : Promise.resolve(null),
   ])
+  const cropNodeId = treePayload ? findCropNodeId(treePayload, deviceId, selectedDeviceAltId) : undefined
+  const soilResponse = cropNodeId
+    ? await fetch(new URL(`/dapi/v2/cropSoilTexture/${encodeURIComponent(cropNodeId)}?unitSystem=1`, DENODL_BASE_URL), requestOptions).catch(() => null)
+    : null
+  const soilPayload = soilResponse?.ok ? await soilResponse.json().catch(() => null) : null
 
   const coordinates = extractDenodlCoordinates(dataPayload) ?? extractDenodlCoordinates(geometryPayload)
   const statusCriteria = criteriaPayload ? normalizeStatusCriteria(criteriaPayload) : { source: 'fallback' as const, ranges: EMPTY_RANGES }
   const series = dataPayload ? normalizeDenodlSeries(dataPayload) : {}
+  const soilProfile = soilPayload ? normalizeSoilProfile(soilPayload) : undefined
+  const curveMeasures = normalizeCurveMeasures(curvePayload)
+  const resolvedCurveMeasures = curveMeasures.length ? curveMeasures : soilProfile?.curveMeasures
   const hasData = Object.values(series).some((readings) => readings && readings.length > 0)
 
   return {
@@ -300,6 +404,8 @@ export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: stri
     series: hasData ? series : {},
     coordinates,
     ...(coordinates ? { coordinateSource: 'denodl' as const } : {}),
+    ...(soilProfile ? { soilProfile } : {}),
+    ...(resolvedCurveMeasures?.length ? { curveMeasures: resolvedCurveMeasures } : {}),
     statusCriteria,
   }
 }

@@ -47,3 +47,5 @@
 @media(max-width:520px){.stats-workspace .reference-legend{gap:7px 12px;padding:8px}.stats-workspace .reference-legend span{font-size:8px}}
 
 .farm-switch-field{display:block;flex:1;min-width:0}.farm-switch-field small{display:block;font-size:9px;letter-spacing:1px;color:#9aa49b;margin-bottom:4px}.farm-switch-field select{display:block;width:100%;min-width:0;appearance:none;border:0;background:transparent;padding:0;color:#39483c;font-size:10px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;outline-color:#80aa89}.farm-switch-field select:focus-visible{outline:2px solid #9dbda2;outline-offset:3px;border-radius:3px}.history-date-range{font-size:10px;color:#536257;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.stats-workspace .reference-source-note{margin:5px 1px 0;color:#8a968c;font-size:9px;line-height:1.45}
