@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createAiForecast, type ForecastWeatherDay } from '@/lib/ai-forecast'
 import { fetchDenodlSnapshot } from '@/lib/denodl'
-import { demoWeatherForecast, hydroBallProbes, resolveProbeCoordinates, type DenodlSnapshot } from '@/lib/smartsoil-data'
+import { demoWeatherForecast, hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot } from '@/lib/smartsoil-data'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -26,16 +26,48 @@ function mapDaily(payload: { daily?: Record<string, unknown> }): ForecastWeather
   }))
 }
 
+function mergeSnapshots(snapshots: DenodlSnapshot[]): DenodlSnapshot {
+  const series: DenodlSnapshot['series'] = {}
+  const measurementKeys: DenodlMeasurementKey[] = ['humedad_volumetrica', 'tension_hidrica', 'temperatura_suelo', 'conductividad_aparente', 'conductividad_poro']
+
+  for (const key of measurementKeys) {
+    const readings = snapshots.flatMap((snapshot) => snapshot.series[key] ?? [])
+    const unique = new Map(readings.map((reading) => [`${reading.timestamp ?? 'sin-fecha'}:${reading.value}`, reading]))
+    const sorted = [...unique.values()].sort((left, right) => (left.timestamp ?? '').localeCompare(right.timestamp ?? ''))
+    if (sorted.length) series[key] = sorted
+  }
+
+  const hasDenodlReadings = snapshots.some((snapshot) => snapshot.source === 'denodl' && Object.values(snapshot.series).some((readings) => readings?.length))
+  const snapshotWithCoordinates = snapshots.find((snapshot) => snapshot.coordinates !== null)
+  const snapshotWithCriteria = snapshots.find((snapshot) => snapshot.statusCriteria.source === 'denodl')
+  const hasReadings = Object.values(series).some((readings) => readings?.length)
+
+  return {
+    source: hasReadings && hasDenodlReadings ? 'denodl' : 'demo',
+    series,
+    coordinates: snapshotWithCoordinates?.coordinates ?? null,
+    ...(snapshotWithCoordinates?.coordinateSource ? { coordinateSource: snapshotWithCoordinates.coordinateSource } : {}),
+    statusCriteria: snapshotWithCriteria?.statusCriteria ?? { source: 'fallback', ranges: {} },
+  }
+}
+
 export async function GET(request: Request) {
   const probeId = new URL(request.url).searchParams.get('probeId')?.trim()
   const probe = hydroBallProbes.find((item) => item.id === probeId)
   if (!probe) return NextResponse.json({ error: 'La parcela solicitada no está configurada.' }, { status: 400 })
 
   const now = new Date()
-  const from = new Date('1950-01-01T00:00:00.000Z')
-  let snapshot: DenodlSnapshot
-  try { snapshot = await fetchDenodlSnapshot(from.toISOString(), now.toISOString(), probe.id) }
-  catch { snapshot = { source: 'demo', series: {}, coordinates: null, statusCriteria: { source: 'fallback', ranges: {} } } }
+  const recentFrom = new Date(now.getTime() - 24 * 60 * 60 * 1000)
+  const historyFrom = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+  const emptySnapshot: DenodlSnapshot = { source: 'demo', series: {}, coordinates: null, statusCriteria: { source: 'fallback', ranges: {} } }
+  const [recentResult, historyResult] = await Promise.allSettled([
+    fetchDenodlSnapshot(recentFrom.toISOString(), now.toISOString(), probe.id),
+    fetchDenodlSnapshot(historyFrom.toISOString(), now.toISOString(), probe.id),
+  ])
+  const snapshot = mergeSnapshots([
+    recentResult.status === 'fulfilled' ? recentResult.value : emptySnapshot,
+    historyResult.status === 'fulfilled' ? historyResult.value : emptySnapshot,
+  ])
 
   const coordinates = resolveProbeCoordinates(probe, snapshot)
   let forecast = fallbackWeather()
@@ -45,7 +77,7 @@ export async function GET(request: Request) {
   forecastUrl.search = new URLSearchParams({
     latitude: String(coordinates.latitude), longitude: String(coordinates.longitude),
     daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_mean,wind_speed_10m_max,et0_fao_evapotranspiration',
-    past_days: '7', forecast_days: '7', timezone: 'auto',
+    past_days: '7', forecast_days: '8', timezone: 'auto',
   }).toString()
 
   try {
