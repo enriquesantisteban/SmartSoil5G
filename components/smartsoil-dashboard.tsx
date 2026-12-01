@@ -5,6 +5,7 @@ import useSWR from 'swr'
 import { Area, AreaChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Activity, ArrowDownRight, ArrowUpRight, Bell, Check, ChevronDown, Cloud, CloudRain, Droplets, Leaf, MapPin, Menu, MoreHorizontal, Radio, Sun, Thermometer, Wind, Zap } from 'lucide-react'
 import { createDenodlHydroBallSource, createOpenMeteoForecastSource, demoWeatherForecast, farmLocations, hydroBallProbes, type DenodlMeasurementKey, type DenodlSnapshot, type HydroBallProbe, type WeatherDay } from '@/lib/smartsoil-data'
+import { IrrigationPlanView, ParcelsView, ReportsView, WeatherView } from '@/components/dashboard-views'
 const metricBase = [
   { key: 'moisture', label: 'Humedad volumétrica', unit: '% VWC', value: '32.4', change: '+2.8%', state: 'Óptimo', icon: Droplets, tone: 'green', bar: 64 },
   { key: 'tension', label: 'Tensión hídrica', unit: 'kPa', value: '24.8', change: '−4.2 kPa', state: 'Óptimo', icon: Activity, tone: 'blue', bar: 38 },
@@ -71,6 +72,7 @@ function metricsFromDenodl(snapshot?: DenodlSnapshot) {
 }
 
 export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string }) {
+  const [activeView, setActiveView] = useState<'resumen' | 'riego' | 'tiempo' | 'parcelas' | 'informes'>('resumen')
   const probeOptions = useMemo<HydroBallProbe[]>(() => {
     if (hydroBallProbes.some((probe) => probe.id === initialProbeId)) return hydroBallProbes
     return [{ id: initialProbeId, altId: null, name: `Sonda configurada · ${initialProbeId}`, farm: 'Sonda configurada', plot: 'Sin parcela asignada', crop: 'Sin especificar' }, ...hydroBallProbes]
@@ -88,8 +90,8 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
     () => hydroBallSource.getSnapshot(selectedProbeId),
     { refreshInterval: 60_000, revalidateOnFocus: true },
   )
-  const { data: allProbeData } = useSWR(
-    showAllProbes ? ['hydroball-all-probes'] : null,
+  const { data: allProbeData, isLoading: allProbesLoading } = useSWR(
+    showAllProbes || activeView === 'parcelas' || activeView === 'informes' ? ['hydroball-all-probes'] : null,
     async () => Promise.all(probeOptions.map(async (probe) => ({ probe, snapshot: await hydroBallSource.getSnapshot(probe.id) }))),
     { refreshInterval: 60_000, revalidateOnFocus: true },
   )
@@ -112,6 +114,7 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
     { refreshInterval: 30 * 60 * 1000, revalidateOnFocus: false },
   )
   const weather = liveWeather?.days ?? demoWeatherForecast
+  const weatherForecast = liveWeather ?? { source: 'fallback' as const, days: demoWeatherForecast }
   const weatherSource = liveWeather?.source ?? 'fallback'
   const weatherStatus = weatherSource === 'open-meteo' ? 'Open-Meteo · datos reales' : weatherLoading && !weatherError ? 'Consultando Open-Meteo… · fallback temporal' : 'Previsión de respaldo · datos demo'
   const latestReading = (key: DenodlMeasurementKey) => hydroBallData?.series[key]?.at(-1)?.value
@@ -157,20 +160,21 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
       <div className="farm-switch"><span className="farm-switch-icon"><MapPin size={16} /></span><div><small>FINCA ACTIVA</small><strong>{selectedProbe.farm}</strong></div><ChevronDown size={15} /></div>
       <div className="side-section-label">MONITORIZACIÓN</div>
       <nav className="side-nav" aria-label="Navegación principal">
-        <a className="nav-item nav-active" href="#resumen"><span className="nav-icon"><Activity size={17} /></span>Resumen de finca<span className="active-dot" /></a>
-        <a className="nav-item" href="#sondas"><span className="nav-icon"><Radio size={17} /></span>Sondas HydroBall<span className="nav-count">{probeOptions.length}</span></a>
-        <a className="nav-item" href="#riego"><span className="nav-icon"><Droplets size={17} /></span>Plan de riego</a>
-        <a className="nav-item" href="#clima"><span className="nav-icon"><Cloud size={17} /></span>Tiempo y previsión</a>
+        <a className={`nav-item ${activeView === 'resumen' ? 'nav-active' : ''}`} href="#resumen" onClick={() => setActiveView('resumen')}><span className="nav-icon"><Activity size={17} /></span>Resumen de finca{activeView === 'resumen' && <span className="active-dot" />}</a>
+        <a className="nav-item" href="#sondas" onClick={() => { setActiveView('resumen'); setShowAllProbes(true) }}><span className="nav-icon"><Radio size={17} /></span>Sondas HydroBall<span className="nav-count">{probeOptions.length}</span></a>
+        <a className={`nav-item ${activeView === 'riego' ? 'nav-active' : ''}`} href="#riego-view" onClick={() => setActiveView('riego')}><span className="nav-icon"><Droplets size={17} /></span>Plan de riego{activeView === 'riego' && <span className="active-dot" />}</a>
+        <a className={`nav-item ${activeView === 'tiempo' ? 'nav-active' : ''}`} href="#tiempo-view" onClick={() => setActiveView('tiempo')}><span className="nav-icon"><Cloud size={17} /></span>Tiempo y previsión{activeView === 'tiempo' && <span className="active-dot" />}</a>
       </nav>
       <div className="side-section-label second-label">GESTIÓN</div>
-      <nav className="side-nav" aria-label="Gestión"><a className="nav-item" href="#parcelas"><span className="nav-icon"><MapPin size={17} /></span>Mis parcelas</a><a className="nav-item" href="#informes"><span className="nav-icon"><Activity size={17} /></span>Informes</a></nav>
+      <nav className="side-nav" aria-label="Gestión"><a className={`nav-item ${activeView === 'parcelas' ? 'nav-active' : ''}`} href="#parcelas-view" onClick={() => setActiveView('parcelas')}><span className="nav-icon"><MapPin size={17} /></span>Mis parcelas{activeView === 'parcelas' && <span className="active-dot" />}</a><a className={`nav-item ${activeView === 'informes' ? 'nav-active' : ''}`} href="#informes-view" onClick={() => setActiveView('informes')}><span className="nav-icon"><Activity size={17} /></span>Informes{activeView === 'informes' && <span className="active-dot" />}</a></nav>
       <div className="sidebar-bottom"><div className="connection-card"><span className="connection-pulse"><Radio size={14} /></span><div><strong>Sondas configuradas</strong><small>{probeOptions.length} HydroBall disponibles</small></div><i /></div><div className="profile-row"><div className="avatar">JM</div><div><strong>Javier Morales</strong><small>Administrador</small></div><MoreHorizontal size={18} /></div></div>
     </aside>
     <div className="main-area">
       <header className="topbar"><button className="menu-button" onClick={() => setMobileNav(!mobileNav)} aria-label="Abrir menú"><Menu size={20} /></button><div className="breadcrumb"><span>Fincas</span><span className="crumb-slash">/</span><strong>{selectedProbe.farm}</strong></div><div className="topbar-actions"><div className="live-indicator"><i />{hydroBallStatus}</div><button className="notification-button" aria-label="Notificaciones"><Bell size={18} /><span /></button><div className="top-avatar">JM</div></div></header>
       <div className="content-wrap">
-        <section className="page-heading" id="inicio"><div><div className="eyebrow"><span>SMARTSOIL 5G</span><i /> PANEL DE CONTROL</div><h1>Resumen de finca</h1><p>Una visión precisa de lo que ocurre bajo tus cultivos.</p></div><button className="date-button"><span className="date-icon">◷</span> 1 jul 2024 <ChevronDown size={14} /></button></section>
+        <section className="page-heading" id="inicio"><div><div className="eyebrow"><span>SMARTSOIL 5G</span><i /> PANEL DE CONTROL</div><h1>{({ resumen: 'Resumen de finca', riego: 'Plan de riego', tiempo: 'Tiempo y previsión', parcelas: 'Mis parcelas', informes: 'Informes' })[activeView]}</h1><p>Una visión precisa de lo que ocurre bajo tus cultivos.</p></div><div className="active-probe-label">{selectedProbe.name} · {selectedProbe.farm}</div></section>
         <section className="filter-bar" aria-label="Filtros de finca"><div className="filter-heading"><span className="filter-symbol"><MapPin size={15} /></span><strong>Exploración</strong></div><ProbeSelectFilter probes={probeOptions} value={selectedProbeId} onChange={setSelectedProbeId} /><SelectFilter label="Finca" value={selectedProbe.farm} options={farms} onChange={(value) => { const nextProbe = probeOptions.find((probe) => probe.farm === value); if (nextProbe) setSelectedProbeId(nextProbe.id) }} /><SelectFilter label="Parcela" value={selectedProbe.plot} options={plots} onChange={(value) => { const nextProbe = probeOptions.find((probe) => probe.farm === selectedProbe.farm && probe.plot === value); if (nextProbe) setSelectedProbeId(nextProbe.id) }} /><SelectFilter label="Cultivo" value={selectedProbe.crop} options={crops} onChange={(value) => { const nextProbe = probeOptions.find((probe) => probe.farm === selectedProbe.farm && probe.plot === selectedProbe.plot && probe.crop === value); if (nextProbe) setSelectedProbeId(nextProbe.id) }} /><div className="soil-chip"><span>Tipo de suelo</span><strong><i />Regenerativo</strong></div></section>
+        {activeView === 'resumen' && <>
         <section className="section-header" id="sondas"><div><div className="section-kicker">ESTADO DEL SUELO <span className="tiny-live" /></div><h2>Lecturas HydroBall</h2><p>{hydroBallData?.source === 'denodl' ? 'Lecturas normalizadas desde DENODL' : hydroBallData || hydroBallError ? 'Sin lecturas DENODL disponibles para esta sonda' : 'Conectando con DENODL para esta sonda'} · {selectedProbe.name} · ID {selectedProbe.id} · altId {selectedProbe.altId ?? 'no disponible'}</p></div><button className="outline-button" onClick={() => setShowAllProbes((visible) => !visible)} aria-expanded={showAllProbes}><Radio size={15} /> {showAllProbes ? 'Ocultar sondas' : 'Ver todas las sondas'} <span>{probeOptions.length}</span></button></section>
         {showAllProbes && <section className="probe-list">{allProbeData?.map(({ probe, snapshot }) => <button key={probe.id} className="probe-row" onClick={() => setSelectedProbeId(probe.id)}><strong>{probe.name}</strong><span>{snapshot.series.humedad_volumetrica?.at(-1)?.value.toFixed(1) ?? 'Sin lectura'} % VWC</span><small>{snapshot.source === 'denodl' ? 'DENODL' : 'Sin conexión'}</small></button>) ?? <p className="probe-loading">Consultando sondas…</p>}</section>}
         <section className="metrics-grid" aria-label="Métricas actuales">{metrics.map((metric, index) => <MetricCard key={metric.key} metric={metric} index={index} />)}</section>
@@ -183,6 +187,11 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
           <aside className="panel advice-panel" id="riego"><div className="advice-header"><div><div className="section-kicker">SMARTSOIL INSIGHTS</div><h2>Recomendaciones</h2><p>{selectedProbe.crop} · {selectedProbe.plot}</p></div><span className="recommend-count">{recommendations.length}</span></div><div className={`advice-summary ${soilIsDry ? 'advice-summary-alert' : ''}`}><span className="summary-icon"><Check size={16} /></span><p>{adviceSummary}</p></div><div className="recommend-list" aria-live="polite">{recommendations.map((recommendation) => <Recommendation key={recommendation.title} {...recommendation} />)}</div><div className="recommend-data-note">Basado en las últimas lecturas disponibles de la sonda y <strong>{weatherStatus}</strong>.</div><button className="all-advice">Ver plan de acción completo <span>→</span></button></aside>
         </section>
         <footer className="page-footer"><span><span className="footer-dot" /> Sensores sincronizados correctamente</span><span>HydroBall <i>·</i> {hydroBallData?.source === 'denodl' ? 'DENODL en directo' : 'datos demo'} <i>·</i> {weatherStatus}</span></footer>
+        </>}
+        {activeView === 'riego' && <IrrigationPlanView probe={selectedProbe} snapshot={hydroBallData} forecast={weatherForecast} recommendations={recommendations}/ >}
+        {activeView === 'tiempo' && <WeatherView forecast={weatherForecast} loading={weatherLoading} probe={selectedProbe} moisture={moisture} tension={tension}/>}
+        {activeView === 'parcelas' && <ParcelsView probes={probeOptions} snapshots={allProbeData ?? []} loading={allProbesLoading} selectedProbeId={selectedProbeId} onSelect={setSelectedProbeId}/>}
+        {activeView === 'informes' && <ReportsView probes={probeOptions} snapshots={allProbeData ?? []} selectedProbe={selectedProbe} recommendations={recommendations}/>}
       </div>
     </div>
   </main>
