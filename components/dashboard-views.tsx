@@ -130,6 +130,7 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
   tension?: number
 }) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
+  const [expandedHour, setExpandedHour] = useState<string | null>(null)
   const current = forecast.current
   const days = forecast.detailedDays ?? []
   const selectedDay = days.find((day) => day.date === selectedDate) ?? days[0]
@@ -186,9 +187,13 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
 
     <div className="weather-current-grid">
       <article className="view-card current-weather">
-        <WeatherConditionIcon code={current?.code}/>
-        <small>Condiciones actuales</small>
-        <strong>{current?.temperature === null || current?.temperature === undefined ? '—' : `${Math.round(current.temperature)}°`}</strong>
+        <div className="current-weather-heading">
+          <WeatherConditionIcon code={current?.code}/>
+          <div className="current-weather-summary">
+            <small>Condiciones actuales</small>
+            <strong>{current?.temperature === null || current?.temperature === undefined ? '—' : `${Math.round(current.temperature)}°`}</strong>
+          </div>
+        </div>
         <p>Sensación {current?.apparentTemperature == null ? 'Sin datos' : `${Math.round(current.apparentTemperature)}°`} · {current?.humidity == null ? 'Sin datos' : `${current.humidity}%`} humedad · {current?.wind == null ? 'Sin datos' : `${current.wind} km/h`} viento</p>
         <p>Precipitación actual: {current?.precipitation == null ? 'Sin datos' : `${current.precipitation} mm`}</p>
       </article>
@@ -263,7 +268,24 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
 
     <article className="view-card table-card">
       <div className="panel-heading"><div><div className="section-kicker">PREVISIÓN HORARIA · {selectedDay?.day ?? 'SIN DATOS'}</div><h3>Horas del día seleccionado</h3></div></div>
-      {hours.length ? <div className="weather-hourly-cards" aria-label={`Previsión horaria para ${selectedDay?.day ?? 'el día seleccionado'}`}>{hours.map((hour) => <article className="weather-hour-card" key={hour.time}><div className="weather-hour-heading"><time dateTime={hour.time}>{formatHour(hour.time)}</time><WeatherConditionIcon code={hour.code} size={18}/></div><strong className="weather-hour-temperature">{formatWeatherMeasure(hour.temperature, '°C')}</strong><div className="weather-hour-details"><span><small>Prob. lluvia</small><b>{hour.rainProbability === null ? '—' : `${hour.rainProbability.toFixed(0)}%`}</b></span><span><small>Precipitación</small><b>{formatWeatherMeasure(hour.rain, 'mm')}</b></span><span><small>Humedad</small><b>{formatWeatherMeasure(hour.humidity, '%', 0)}</b></span><span><small>Viento</small><b>{formatWeatherMeasure(hour.wind, 'km/h')}</b></span></div></article>)}</div> : <div className="empty-state">{loading ? 'Cargando previsión horaria…' : 'Sin datos horarios para el día seleccionado.'}</div>}
+      {hours.length ? <div className="weather-hourly-cards" aria-label={`Previsión horaria para ${selectedDay?.day ?? 'el día seleccionado'}`}>{hours.map((hour) => {
+        const expanded = expandedHour === hour.time
+        const detailsId = `weather-hour-details-${hour.time.replace(/[^0-9]/g, '')}`
+        return <article className={`weather-hour-card${expanded ? ' weather-hour-card-expanded' : ''}`} key={hour.time}>
+          <button className="weather-hour-summary" type="button" aria-expanded={expanded} aria-controls={detailsId} onClick={() => setExpandedHour((current) => current === hour.time ? null : hour.time)}>
+            <time dateTime={hour.time}>{formatHour(hour.time)}</time>
+            <strong className="weather-hour-temperature">{formatWeatherMeasure(hour.temperature, '°C')}</strong>
+            <WeatherConditionIcon code={hour.code} size={18}/>
+            <ChevronDown size={14} aria-hidden="true"/>
+          </button>
+          <div className="weather-hour-details" id={detailsId} hidden={!expanded}>
+            <span><small>Prob. lluvia</small><b>{hour.rainProbability === null ? '—' : `${hour.rainProbability.toFixed(0)}%`}</b></span>
+            <span><small>Precipitación</small><b>{formatWeatherMeasure(hour.rain, 'mm')}</b></span>
+            <span><small>Humedad</small><b>{formatWeatherMeasure(hour.humidity, '%', 0)}</b></span>
+            <span><small>Viento</small><b>{formatWeatherMeasure(hour.wind, 'km/h')}</b></span>
+          </div>
+        </article>
+      })}</div> : <div className="empty-state">{loading ? 'Cargando previsión horaria…' : 'Sin datos horarios para el día seleccionado.'}</div>}
     </article>
 
   </section>
