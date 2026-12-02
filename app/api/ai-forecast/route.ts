@@ -1,29 +1,34 @@
 import { NextResponse } from 'next/server'
 import { createAiForecast, type ForecastWeatherDay } from '@/lib/ai-forecast'
 import { fetchDenodlSnapshot } from '@/lib/denodl'
-import { demoWeatherForecast, hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot } from '@/lib/smartsoil-data'
+import { hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot } from '@/lib/smartsoil-data'
+import { readOpenMeteoNumber } from '@/lib/open-meteo'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
-function fallbackWeather(): ForecastWeatherDay[] {
-  return Array.from({ length: 7 }, (_, index) => {
-    const source = demoWeatherForecast[index % demoWeatherForecast.length]
-    return { date: index < demoWeatherForecast.length ? source.day : `Día ${index + 1}`, temperatureMax: source.temperature, temperatureMin: source.temperature - 7, rain: source.rain, humidity: null, et0: source.evapotranspiration ?? 3, windMax: 10 }
-  })
-}
-
 function mapDaily(payload: { daily?: Record<string, unknown> }): ForecastWeatherDay[] {
   const daily = payload.daily
   if (!Array.isArray(daily?.time)) return []
-  return daily.time.map((date: string, index: number) => ({
-    date, temperatureMax: Number((daily.temperature_2m_max as number[] | undefined)?.[index]) || 0,
-    temperatureMin: Number((daily.temperature_2m_min as number[] | undefined)?.[index]) || 0,
-    rain: Number((daily.precipitation_sum as number[] | undefined)?.[index]) || 0,
-    humidity: Number.isFinite(Number((daily.relative_humidity_2m_mean as number[] | undefined)?.[index])) ? Number((daily.relative_humidity_2m_mean as number[])[index]) : null,
-    et0: Number((daily.et0_fao_evapotranspiration as number[] | undefined)?.[index]) || 0,
-    windMax: Number((daily.wind_speed_10m_max as number[] | undefined)?.[index]) || 0,
-  }))
+  const mappedDays: Array<ForecastWeatherDay | null> = daily.time.map((date: unknown, index: number) => {
+    const temperatureMax = readOpenMeteoNumber(daily.temperature_2m_max, index)
+    const temperatureMin = readOpenMeteoNumber(daily.temperature_2m_min, index)
+    const rain = readOpenMeteoNumber(daily.precipitation_sum, index)
+    const et0 = readOpenMeteoNumber(daily.et0_fao_evapotranspiration, index)
+    if (typeof date !== 'string' || temperatureMax === null || temperatureMin === null || rain === null || et0 === null) return null
+    return {
+      date,
+      temperatureMax,
+      temperatureMin,
+      rain,
+      humidity: readOpenMeteoNumber(daily.relative_humidity_2m_mean, index),
+      et0,
+      windMax: readOpenMeteoNumber(daily.wind_speed_10m_max, index),
+    }
+  })
+  return mappedDays.every((day) => day !== null)
+    ? mappedDays.filter((day): day is ForecastWeatherDay => day !== null)
+    : []
 }
 
 function mergeSnapshots(snapshots: DenodlSnapshot[]): DenodlSnapshot {
@@ -70,7 +75,7 @@ export async function GET(request: Request) {
   ])
 
   const coordinates = resolveProbeCoordinates(probe, snapshot)
-  let forecast = fallbackWeather()
+  let forecast: ForecastWeatherDay[] = []
   let historicalWeather: ForecastWeatherDay[] = []
   let weatherSource: 'open-meteo' | 'fallback' = 'fallback'
   const forecastUrl = new URL('https://api.open-meteo.com/v1/forecast')

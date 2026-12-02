@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createAiForecast, type ForecastWeatherDay } from '@/lib/ai-forecast'
 import { fetchDenodlSnapshot } from '@/lib/denodl'
-import { demoWeatherForecast, hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot, type WeatherForecast } from '@/lib/smartsoil-data'
+import { hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot, type WeatherForecast } from '@/lib/smartsoil-data'
+import { readOpenMeteoNumber, readOpenMeteoValue } from '@/lib/open-meteo'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -13,7 +14,7 @@ type ChatContext = {
   period: string
   source: { soil: string; weather: string }
   metrics: Record<DenodlMeasurementKey, MetricSummary>
-  weather: { current: WeatherForecast['current']; next24hRain: number; next72hRain: number; days: ForecastWeatherDay[] }
+  weather: { current: WeatherForecast['current']; next24hRain: number | null; next72hRain: number | null; days: ForecastWeatherDay[] }
   agronomy: ReturnType<typeof createAiForecast>
 }
 
@@ -44,26 +45,30 @@ function localAnswer(question: string, context: ChatContext) {
   const temperature = context.metrics.temperatura_suelo
   const conductivity = context.metrics.conductividad_aparente
   const moistureText = moisture.latest === null ? 'No hay lectura de humedad disponible' : `humedad actual ${moisture.latest.toFixed(1)}% VWC (umbral orientativo ${context.agronomy.threshold}%, tendencia ${moisture.trend})`
-  const rainText = `${context.weather.next24hRain.toFixed(1)} mm en 24 h y ${context.weather.next72hRain.toFixed(1)} mm en 72 h`
-  const noRain = context.weather.next24hRain < 1 && context.weather.next72hRain < 2
+  const hasForecast = context.weather.days.length > 0
+  const rainText = hasForecast && context.weather.next24hRain !== null && context.weather.next72hRain !== null
+    ? `${context.weather.next24hRain.toFixed(1)} mm en 24 h y ${context.weather.next72hRain.toFixed(1)} mm en 72 h`
+    : hasForecast ? 'Open-Meteo no tiene acumulados completos para las próximas horas' : 'no hay previsión meteorológica actualizada disponible'
+  const noRain = hasForecast && context.weather.next24hRain !== null && context.weather.next72hRain !== null
+    && context.weather.next24hRain < 1 && context.weather.next72hRain < 2
   const shouldIrrigate = moisture.latest !== null && (moisture.latest < context.agronomy.threshold || (tension.latest !== null && tension.latest >= 50))
   const waterDecision = moisture.latest === null
     ? 'No puedo confirmar un riego sin una lectura actual de humedad. Comprueba la lectura antes de programarlo.'
     : shouldIrrigate
-      ? context.weather.next24hRain >= 4 ? 'La humedad ya está en zona de déficit. Valora un riego ajustado y revisa que la lluvia prevista no cubra parte de la necesidad.' : 'La lectura está por debajo del umbral de referencia; conviene planificar un riego ajustado y volver a medir después.'
-      : `Con estos datos no regaría ahora: la humedad está por encima del umbral (${context.agronomy.threshold}%)${moisture.trend === 'subiendo' ? ' y además viene subiendo' : ''}${tension.latest !== null ? `, con una tensión baja de ${tension.latest.toFixed(1)} kPa` : ''}. ${noRain ? 'Como apenas se espera lluvia, vuelve a comprobar la humedad mañana y riega si se acerca al umbral o la tendencia cambia.' : `Hay ${context.weather.next72hRain.toFixed(1)} mm previstos en 72 horas; espera a ver cuánto aporta la lluvia y vuelve a medir.`}`
+      ? (context.weather.next24hRain ?? 0) >= 4 ? 'La humedad ya está en zona de déficit. Valora un riego ajustado y revisa que la lluvia prevista no cubra parte de la necesidad.' : 'La lectura está por debajo del umbral de referencia; conviene planificar un riego ajustado y volver a medir después.'
+      : `Con estos datos no regaría ahora: la humedad está por encima del umbral (${context.agronomy.threshold}%)${moisture.trend === 'subiendo' ? ' y además viene subiendo' : ''}${tension.latest !== null ? `, con una tensión baja de ${tension.latest.toFixed(1)} kPa` : ''}. ${noRain ? 'Como apenas se espera lluvia, vuelve a comprobar la humedad mañana y riega si se acerca al umbral o la tendencia cambia.' : context.weather.next72hRain !== null ? `Hay ${context.weather.next72hRain.toFixed(1)} mm previstos en 72 horas; espera a ver cuánto aporta la lluvia y vuelve a medir.` : hasForecast ? 'El acumulado de precipitación no está disponible; decide con las lecturas del suelo y vuelve a medir.' : 'No hay previsión meteorológica disponible; vuelve a medir y decide con los datos del suelo.'}`
   const answer = /lluvia|llover|precipit/.test(q)
-    ? `Para ${context.parcel.plot}, Open-Meteo prevé ${rainText}. ${moistureText}. ${moisture.latest !== null && moisture.latest < context.agronomy.threshold ? 'La humedad ya está por debajo del umbral; no retrases una comprobación de riego solo por esa lluvia.' : context.weather.next24hRain >= 4 ? 'Si la humedad se mantiene por encima del umbral, espera a que pase la lluvia y vuelve a medir.' : 'La lluvia prevista es limitada; decide con la humedad del suelo y la demanda del cultivo.'}`
+    ? !hasForecast ? `No hay previsión meteorológica actualizada para ${context.parcel.plot}. ${moistureText}. Consulta de nuevo cuando Open-Meteo esté disponible.` : `Para ${context.parcel.plot}, Open-Meteo prevé ${rainText}. ${moistureText}. ${moisture.latest !== null && moisture.latest < context.agronomy.threshold ? 'La humedad ya está por debajo del umbral; no retrases una comprobación de riego solo por esa lluvia.' : context.weather.next24hRain === null ? 'No hay acumulado horario completo para valorar la lluvia a 24 horas; decide con la humedad del suelo.' : context.weather.next24hRain >= 4 ? 'Si la humedad se mantiene por encima del umbral, espera a que pase la lluvia y vuelve a medir.' : 'La lluvia prevista es limitada; decide con la humedad del suelo y la demanda del cultivo.'}`
       : /histor|evolucion|tendencia|sube|baja/.test(q)
       ? `En los últimos 7 días hay ${moisture.count} lecturas de humedad${moisture.average === null ? '' : `: media ${moisture.average.toFixed(1)}%, mínimo ${moisture.min!.toFixed(1)}% y máximo ${moisture.max!.toFixed(1)}%`}. La tendencia reciente está ${moisture.trend ?? 'sin determinar'}. ${tension.latest === null ? 'No hay serie de tensión hídrica suficiente.' : `La tensión actual es ${tension.latest.toFixed(1)} kPa.`}`
       : /temperatura|calor|frio|helada|estres/.test(q)
-        ? `Para ${context.parcel.crop}, la temperatura actual del aire es ${context.weather.current?.temperature.toFixed(1) ?? 'no disponible'} °C y la humedad relativa ${context.weather.current?.humidity ?? 'no disponible'}%. ${temperature.latest === null ? 'No hay lectura actual de temperatura del suelo.' : `El suelo está a ${temperature.latest.toFixed(1)} °C.`} Revisa especialmente los máximos previstos y confirma el estado del cultivo en campo antes de tratar.`
+        ? `Para ${context.parcel.crop}, la temperatura actual del aire es ${context.weather.current?.temperature == null ? 'no disponible' : context.weather.current.temperature.toFixed(1)} °C y la humedad relativa ${context.weather.current?.humidity ?? 'no disponible'}%. ${temperature.latest === null ? 'No hay lectura actual de temperatura del suelo.' : `El suelo está a ${temperature.latest.toFixed(1)} °C.`} Revisa especialmente los máximos previstos y confirma el estado del cultivo en campo antes de tratar.`
         : /salin|conductiv|fertirrig/.test(q)
           ? conductivity.latest === null ? 'No hay lectura de conductividad aparente disponible en este periodo. No conviene inferir salinidad sin ese dato; revisa también la conductividad del agua y el drenaje.' : `La conductividad aparente actual es ${conductivity.latest.toFixed(2)} dS/m (media ${conductivity.average!.toFixed(2)}, rango ${conductivity.min!.toFixed(2)}–${conductivity.max!.toFixed(2)} dS/m). Interpreta el valor con el tipo de suelo y la calibración del equipo; evita cambiar la fertirrigación por una lectura aislada.`
           : moisture.latest === null
-            ? `No puedo aconsejarte con seguridad si regar ${context.parcel.plot}: no ha llegado una lectura de humedad. Ahora se esperan ${rainText}. Comprueba la lectura y el suelo antes de programar el riego.`
-            : `${shouldIrrigate ? `Sí, conviene valorar un riego para ${context.parcel.plot}` : `Yo esperaría antes de regar en ${context.parcel.plot}`}. La humedad está en ${moisture.latest.toFixed(1)}% VWC frente al umbral orientativo de ${context.agronomy.threshold}%${moisture.trend === 'subiendo' ? ' y va al alza' : moisture.trend === 'bajando' ? ' y va bajando' : ''}${tension.latest === null ? '' : `; la tensión es ${tension.latest.toFixed(1)} kPa`}. ${context.weather.next72hRain >= 2 ? `Se esperan ${rainText}, así que revisa cuánto aporta la lluvia antes de ajustar el turno.` : `No se espera lluvia relevante (${rainText}); vuelve a medir mañana y riega si la humedad se acerca al umbral o la tensión aumenta.`} ${context.agronomy.historySufficient ? `La tendencia se calcula con ${moisture.count} lecturas recientes.` : 'Hay poco histórico y la recomendación es orientativa.'}`
-  const dataWarnings = [moisture.count < 3 ? 'El histórico de humedad es limitado.' : null, context.source.weather !== 'Open-Meteo' ? 'La meteorología procede del fallback local.' : null].filter(Boolean)
+            ? `No puedo aconsejarte con seguridad si regar ${context.parcel.plot}: no ha llegado una lectura de humedad. Ahora ${rainText}. Comprueba la lectura y el suelo antes de programar el riego.`
+            : `${shouldIrrigate ? `Sí, conviene valorar un riego para ${context.parcel.plot}` : `Yo esperaría antes de regar en ${context.parcel.plot}`}. La humedad está en ${moisture.latest.toFixed(1)}% VWC frente al umbral orientativo de ${context.agronomy.threshold}%${moisture.trend === 'subiendo' ? ' y va al alza' : moisture.trend === 'bajando' ? ' y va bajando' : ''}${tension.latest === null ? '' : `; la tensión es ${tension.latest.toFixed(1)} kPa`}. ${context.weather.next72hRain !== null && context.weather.next72hRain >= 2 ? `Se esperan ${rainText}, así que revisa cuánto aporta la lluvia antes de ajustar el turno.` : noRain ? `No se espera lluvia relevante (${rainText}); vuelve a medir mañana y riega si la humedad se acerca al umbral o la tensión aumenta.` : 'La previsión no está disponible; vuelve a medir mañana antes de ajustar el turno.'} ${context.agronomy.historySufficient ? `La tendencia se calcula con ${moisture.count} lecturas recientes.` : 'Hay poco histórico y la recomendación es orientativa.'}`
+  const dataWarnings = [moisture.count < 3 ? 'El histórico de humedad es limitado.' : null, context.source.weather !== 'Open-Meteo' ? 'La previsión meteorológica no está disponible.' : null].filter(Boolean)
   return `${answer}${dataWarnings.length ? `\n\nNota de datos: ${dataWarnings.join(' ')}` : ''}`
 }
 
@@ -125,32 +130,60 @@ async function buildContext(probeId: string): Promise<ChatContext> {
   let next24hRain: number | null = null
   try {
     const url = new URL('https://api.open-meteo.com/v1/forecast')
-    url.search = new URLSearchParams({ latitude: String(coordinates.latitude), longitude: String(coordinates.longitude), current: 'temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m', hourly: 'precipitation', daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_mean,et0_fao_evapotranspiration', forecast_days: '7', timezone: 'auto' }).toString()
+    url.search = new URLSearchParams({ latitude: String(coordinates.latitude), longitude: String(coordinates.longitude), current: 'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,wind_speed_10m,weather_code', hourly: 'precipitation', daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_mean,et0_fao_evapotranspiration', forecast_days: '7', timezone: 'auto' }).toString()
     const response = await fetch(url, { signal: AbortSignal.timeout(8000), next: { revalidate: 1800 } })
     if (response.ok) {
       const payload = await response.json()
       const daily = payload.daily
-      const days = (daily?.time ?? []).map((date: string, index: number) => ({ date, temperatureMax: Number(daily.temperature_2m_max?.[index]) || 0, temperatureMin: Number(daily.temperature_2m_min?.[index]) || 0, rain: Number(daily.precipitation_sum?.[index]) || 0, humidity: Number.isFinite(Number(daily.relative_humidity_2m_mean?.[index])) ? Number(daily.relative_humidity_2m_mean[index]) : null, et0: Number(daily.et0_fao_evapotranspiration?.[index]) || 0 })) as ForecastWeatherDay[]
+      const mappedDays: Array<ForecastWeatherDay | null> = Array.isArray(daily?.time) ? daily.time.map((date: unknown, index: number) => {
+        const temperatureMax = readOpenMeteoNumber(daily.temperature_2m_max, index)
+        const temperatureMin = readOpenMeteoNumber(daily.temperature_2m_min, index)
+        const rain = readOpenMeteoNumber(daily.precipitation_sum, index)
+        const et0 = readOpenMeteoNumber(daily.et0_fao_evapotranspiration, index)
+        if (typeof date !== 'string' || temperatureMax === null || temperatureMin === null || rain === null || et0 === null) return null
+        return {
+          date, temperatureMax, temperatureMin, rain,
+          humidity: readOpenMeteoNumber(daily.relative_humidity_2m_mean, index),
+          et0, windMax: readOpenMeteoNumber(daily.wind_speed_10m_max, index),
+        }
+      }) : []
+      const days = mappedDays.every((day) => day !== null)
+        ? mappedDays.filter((day): day is ForecastWeatherDay => day !== null)
+        : []
       if (days.length) {
         forecastDays = days
-        currentWeather = payload.current ? { time: payload.current.time, temperature: Number(payload.current.temperature_2m) || 0, apparentTemperature: Number(payload.current.temperature_2m) || 0, humidity: Number(payload.current.relative_humidity_2m) || 0, precipitation: Number(payload.current.precipitation) || 0, wind: Number(payload.current.wind_speed_10m) || 0, code: 0 } : undefined
-        const hourly = (payload.hourly?.time ?? []).slice(0, 24).map((_time: string, index: number) => Number(payload.hourly.precipitation?.[index]) || 0)
-        next24hRain = hourly.reduce((sum: number, value: number) => sum + value, 0)
+        currentWeather = payload.current && typeof payload.current.time === 'string' ? {
+          time: payload.current.time,
+          temperature: readOpenMeteoValue(payload.current.temperature_2m),
+          apparentTemperature: readOpenMeteoValue(payload.current.apparent_temperature),
+          humidity: readOpenMeteoValue(payload.current.relative_humidity_2m),
+          precipitation: readOpenMeteoValue(payload.current.precipitation),
+          wind: readOpenMeteoValue(payload.current.wind_speed_10m),
+          code: readOpenMeteoValue(payload.current.weather_code),
+        } : undefined
+        const currentTime = payload.current?.time
+        const nextHours = typeof currentTime === 'string' && Array.isArray(payload.hourly?.time)
+          ? payload.hourly.time.map((time: unknown, index: number) => ({ time, rain: readOpenMeteoNumber(payload.hourly.precipitation, index) }))
+              .filter((hour: { time: unknown }) => typeof hour.time === 'string' && hour.time >= currentTime)
+              .slice(0, 24)
+          : []
+        const hourlyAmounts = nextHours.map((hour: { rain: number | null }) => hour.rain)
+        if (hourlyAmounts.length === 24 && hourlyAmounts.every((amount: number | null) => amount !== null)) {
+          next24hRain = hourlyAmounts.reduce((sum: number, amount: number | null) => sum + (amount ?? 0), 0)
+        }
       }
     }
   } catch { /* Local fallback below keeps the assistant available. */ }
-  const fallbackDays = Array.from({ length: 7 }, (_, index) => {
-    const day = demoWeatherForecast[index % demoWeatherForecast.length]
-    return { date: index < demoWeatherForecast.length ? day.day : `Día ${index + 1}`, temperatureMax: day.temperature, temperatureMin: day.temperature - 7, rain: day.rain, humidity: null, et0: day.evapotranspiration ?? 3 }
-  })
-  const normalizedWeather = forecastDays ?? fallbackDays
+  const normalizedWeather = forecastDays ?? []
+  const nextThreeDays = normalizedWeather.slice(0, 3)
+  const next72hRain = nextThreeDays.length === 3 ? nextThreeDays.reduce((sum, day) => sum + day.rain, 0) : null
   const agronomy = createAiForecast({ probe, snapshot, weather: normalizedWeather, weatherSource: forecastDays ? 'open-meteo' : 'fallback', coordinates })
   const keys: DenodlMeasurementKey[] = ['humedad_volumetrica', 'tension_hidrica', 'temperatura_suelo', 'conductividad_aparente', 'conductividad_poro']
   const metrics = Object.fromEntries(keys.map((key) => [key, summarize(snapshot.series[key] ?? [])])) as ChatContext['metrics']
   return {
     parcel: { name: probe.plot, farm: probe.farm, plot: probe.plot, crop: probe.crop, latitude: coordinates.latitude, longitude: coordinates.longitude, coordinateSource: coordinates.source },
     period: 'Últimos 7 días; meteorología actual y previsión a 7 días', source: { soil: snapshot.source === 'denodl' ? 'DENODL' : 'Sin lecturas DENODL; fallback disponible', weather: forecastDays ? 'Open-Meteo' : 'Fallback local' },
-    metrics, weather: { current: currentWeather, next24hRain: next24hRain ?? normalizedWeather[0]?.rain ?? 0, next72hRain: normalizedWeather.slice(0, 3).reduce((sum, day) => sum + day.rain, 0), days: normalizedWeather }, agronomy,
+    metrics, weather: { current: currentWeather, next24hRain, next72hRain, days: normalizedWeather }, agronomy,
   }
 }
 

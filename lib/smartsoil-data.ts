@@ -7,19 +7,23 @@ export type SoilHistoryPoint = {
 }
 
 export type WeatherDay = {
+  date?: string
   day: string
-  rain: number
-  temperature: number
+  rain: number | null
+  temperature: number | null
   evapotranspiration: number | null
-  code?: number
+  code?: number | null
 }
 
 export type WeatherForecast = {
   source: 'open-meteo' | 'fallback'
+  stale?: boolean
   days: WeatherDay[]
-  current?: { time: string; temperature: number; apparentTemperature: number; humidity: number; precipitation: number; wind: number; code: number }
-  hourly?: Array<{ time: string; temperature: number; humidity: number; rainProbability: number; rain: number; wind: number; code: number }>
-  detailedDays?: Array<{ day: string; temperatureMax: number; temperatureMin: number; rainProbability: number; rain: number; windMax: number; evapotranspiration: number | null; code: number }>
+  timezone?: string | null
+  updatedAt?: string
+  current?: { time: string; temperature: number | null; apparentTemperature: number | null; humidity: number | null; precipitation: number | null; wind: number | null; code: number | null }
+  hourly?: Array<{ time: string; temperature: number | null; humidity: number | null; rainProbability: number | null; rain: number | null; rainOnly: number | null; showers: number | null; wind: number | null; code: number | null }>
+  detailedDays?: Array<{ date: string; day: string; temperatureMax: number | null; temperatureMin: number | null; rainProbability: number | null; rain: number | null; rainOnly: number | null; windMax: number | null; evapotranspiration: number | null; code: number | null }>
 }
 
 export type FarmLocation = {
@@ -85,9 +89,15 @@ export function getCropMoistureThreshold(crop: string, forecast: WeatherForecast
   if (soilProfile?.refillPoint !== undefined) return soilProfile.refillPoint
   const cropName = crop.toLowerCase()
   const cropThreshold = cropName.includes('tomate') ? 22 : cropName.includes('cerezo') ? 18 : 20
-  const expectedRain = forecast.days.slice(0, 3).reduce((sum, day) => sum + day.rain, 0)
-  const peakEt = Math.max(0, ...forecast.days.map((day) => day.evapotranspiration ?? 0))
-  const highDemandWithoutRain = forecast.source === 'open-meteo' && peakEt >= 5 && expectedRain < 2
+  const nextThreeDays = forecast.days.slice(0, 3)
+  const expectedRain = nextThreeDays.length === 3 && nextThreeDays.every((day) => day.rain !== null)
+    ? nextThreeDays.reduce((sum, day) => sum + (day.rain ?? 0), 0)
+    : null
+  const evapotranspiration = forecast.days
+    .map((day) => day.evapotranspiration)
+    .filter((value): value is number => value !== null)
+  const peakEt = evapotranspiration.length ? Math.max(...evapotranspiration) : null
+  const highDemandWithoutRain = forecast.source === 'open-meteo' && !forecast.stale && peakEt !== null && peakEt >= 5 && expectedRain !== null && expectedRain < 2
   // Raise the estimated irrigation trigger slightly only under forecast high atmospheric demand.
   return cropThreshold + (highDemandWithoutRain ? 1 : 0)
 }
@@ -155,9 +165,10 @@ export function createDenodlHydroBallSource() {
 
 export function createOpenMeteoForecastSource(latitude: number, longitude: number) {
   return {
-    async getWeatherForecast(): Promise<WeatherForecast> {
+    async getWeatherForecast(refresh = false): Promise<WeatherForecast> {
       const query = new URLSearchParams({ latitude: String(latitude), longitude: String(longitude) })
-      const response = await fetch(`/api/weather?${query}`)
+      if (refresh) query.set('refresh', '1')
+      const response = await fetch(`/api/weather?${query}`, { cache: 'no-store' })
       if (!response.ok) throw new Error('No se pudo cargar la previsión de Open-Meteo.')
       return response.json() as Promise<WeatherForecast>
     },

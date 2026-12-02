@@ -1,9 +1,10 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import './dark-premium.css'
 
 export const metadata: Metadata = {
-  title: 'SmartSoil 5G | Monitorización agrícola',
+  title: 'SmartSoil 5G | Agricultura de precisión',
   description: 'Monitoriza humedad, tensión hídrica y condiciones del suelo con SmartSoil 5G. Datos HydroBall y recomendaciones inteligentes para tu finca.',
   generator: 'v0.app',
   icons: {
@@ -26,11 +27,8 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  colorScheme: 'light dark',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: 'white' },
-    { media: '(prefers-color-scheme: dark)', color: 'black' },
-  ],
+  colorScheme: 'dark',
+  themeColor: '#101713',
 }
 
 export default function RootLayout({
