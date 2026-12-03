@@ -1287,6 +1287,41 @@ h1,
 .weather-condition-storm { color: #b6a2d4; }
 .weather-condition-neutral { color: #91a095; }
 
+.weather-week-day .weather-condition {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: transparent;
+}
+
+.weather-week-day .weather-condition-sun {
+  color: #ffd166;
+}
+
+.weather-week-day .weather-condition-cloud {
+  color: #d5dde1;
+}
+
+.weather-week-day .weather-condition-fog {
+  color: #c1d0d5;
+}
+
+.weather-week-day .weather-condition-rain {
+  color: #69d3f0;
+}
+
+.weather-week-day .weather-condition-snow {
+  color: #bce7ff;
+}
+
+.weather-week-day .weather-condition-storm {
+  color: #d0b4ff;
+}
+
+.weather-week-day .weather-condition-neutral {
+  color: #aab8ad;
+}
+
 .current-weather > .weather-condition {
   position: absolute;
   top: 17px;
