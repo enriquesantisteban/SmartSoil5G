@@ -7,6 +7,7 @@ import { Activity, AlertTriangle, Bell, Check, ChevronDown, Cloud, CloudRain, Dr
 import { createDenodlHydroBallSource, createOpenMeteoForecastSource, getCropMoistureThreshold, hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSoilMetadata, type HydroBallProbe } from '@/lib/smartsoil-data'
 import { AiForecastView, IrrigationPlanView, ParcelsView, ReportsView, SensorsView, WeatherView } from '@/components/dashboard-views'
 import type { AiForecastResult } from '@/lib/ai-forecast'
+import { formatDisplayDate } from '@/lib/date-format'
 import { AgronomicChat } from '@/components/agronomic-chat'
 function DecisionKpi({ icon: Icon, label, value, unit, detail, tone = 'green' }: { icon: typeof Droplets; label: string; value: string; unit?: string; detail: string; tone?: string }) {
   return <article className={`metric-card decision-kpi metric-${tone}`}><div className="metric-top"><div className="metric-icon"><Icon size={17} strokeWidth={1.8}/></div><span className="metric-context">{label}</span></div><div className="metric-reading"><strong>{value}</strong>{unit && <span>{unit}</span>}</div><p className="kpi-detail">{detail}</p></article>
@@ -268,7 +269,7 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
       if (readings.length) {
         for (const reading of readings) {
           const time = new Date(reading.timestamp!).getTime()
-          const point = result.get(time) ?? { timestamp: time, label: new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short', hour: historyDays <= 7 ? '2-digit' : undefined }).format(new Date(time)) }
+          const point = result.get(time) ?? { timestamp: time, label: formatDisplayDate(time, { includeTime: historyDays <= 7 }) }
           point[field] = reading.value
           result.set(time, point)
         }
@@ -334,8 +335,8 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
     metricReference,
   )
   const metricLastTimestamp = hydroBallData?.series[activeMetric]?.at(-1)?.timestamp
-  const historyTick = (timestamp: number) => new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short' }).format(new Date(timestamp))
-  const historyRangeLabel = `${new Date(historyWindow.from).toLocaleDateString('es-ES')} – ${new Date(historyWindow.to).toLocaleDateString('es-ES')}`
+  const historyTick = (timestamp: number) => formatDisplayDate(timestamp)
+  const historyRangeLabel = `${formatDisplayDate(historyWindow.from)} – ${formatDisplayDate(historyWindow.to)}`
   const selectPrimaryMetric = (key: DenodlMeasurementKey) => {
     if (key === activeMetric) {
       setCompareEnabled(false)
@@ -381,7 +382,7 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
         <AiForecastView result={aiForecast} loading={aiForecastLoading} error={aiForecastError}/>
         <section className="field-workspace stats-workspace" aria-label="Estadísticas de parcela">
           
-          <aside className="panel history-panel"><div className="history-heading"><div><div className="section-kicker">ESTADÍSTICAS DE PARCELA</div><h2>{selectedMetric.label}</h2><p>Última lectura: {metricLastTimestamp ? new Date(metricLastTimestamp).toLocaleString('es-ES') : 'sin dato reciente'} · {selectedProbe.plot}</p></div><span className="metric-unit-pill">{selectedMetric.unit}</span></div>
+          <aside className="panel history-panel"><div className="history-heading"><div><div className="section-kicker">ESTADÍSTICAS DE PARCELA</div><h2>{selectedMetric.label}</h2><p>Última lectura: {metricLastTimestamp ? formatDisplayDate(metricLastTimestamp, { includeTime: true }) : 'sin dato reciente'} · {selectedProbe.plot}</p></div><span className="metric-unit-pill">{selectedMetric.unit}</span></div>
             <div className="interactive-metrics">{metricOptions.map(({ key, label, unit, Icon }) => { const primary = activeMetric === key; const comparison = Boolean(secondaryMetric && secondaryMetric.key === key); const cardClass = primary ? "metric-primary" : comparison ? "metric-comparison" : ""; return <div key={key} className={"interactive-metric " + cardClass}><button type="button" className="metric-primary-point" aria-label={primary ? "M\u00e9trica principal: " + label : "Usar " + label + " como m\u00e9trica principal"} aria-pressed={primary} title={primary ? "M\u00e9trica principal - eje izquierdo" : "Hacer principal - eje izquierdo"} onClick={() => selectPrimaryMetric(key)}><i className="metric-radio" aria-hidden="true"/></button><button type="button" className="metric-card-toggle" aria-pressed={primary || comparison} aria-label={(comparison ? "Quitar comparaci\u00f3n de " : "Comparar ") + label} onClick={() => toggleComparisonMetric(key)}><Icon size={18}/><span>{label}</span><strong>{latestReading(key)?.toFixed(2) ?? '\u2014'} <small>{unit}</small></strong></button></div>})}</div>
             <div className="history-controls"><label className="history-period">Periodo<select value={historyDays} onChange={(event) => {setHistoryDays(Number(event.target.value));setHistoryOffset(0)}}><option value={1}>Últimas 24 horas</option><option value={7}>Últimos 7 días</option><option value={30}>Últimos 30 días</option></select></label><span className="history-date-range">{historyRangeLabel}</span><div className="history-arrows"><button aria-label="Periodo anterior" onClick={() => setHistoryOffset((offset) => offset + historyDays)}><ChevronLeft size={15}/></button><button aria-label="Periodo siguiente" disabled={historyOffset === 0} onClick={() => setHistoryOffset((offset) => Math.max(0, offset - historyDays))}><ChevronRight size={15}/></button></div></div>
             <div className="history-chart">
@@ -392,7 +393,7 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
                   <XAxis type="number" dataKey="timestamp" domain={['dataMin','dataMax']} tickFormatter={historyTick} tick={{fill:'#69796e',fontSize:9}} axisLine={false} tickLine={false} minTickGap={30} allowDataOverflow={false} label={{ value: 'Fecha', position: 'insideBottom', offset: -12, fill: '#69796e', fontSize: 10}}/>
                   <YAxis yAxisId="primary" domain={primaryScale.domain} ticks={primaryScale.ticks} tick={{fill:'#69796e',fontSize:9}} axisLine={false} tickLine={false} width={50} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${selectedMetric.label} (${selectedMetric.unit})`, angle: -90, position: 'insideLeft', fill: selectedMetric.color, fontSize: 10}}/>
                   {secondaryMetric && <YAxis yAxisId="secondary" orientation="right" domain={secondaryScale?.domain ?? [0, 1]} ticks={secondaryScale?.ticks} tick={{fill:secondaryMetric.color,fontSize:9}} axisLine={false} tickLine={false} width={60} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${secondaryMetric.label} (${secondaryMetric.unit})`, angle: 90, position: 'insideRight', fill: secondaryMetric.color, fontSize: 10}}/>}
-                  <Tooltip labelFormatter={(value) => new Date(Number(value)).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })} formatter={(value, name) => { const metric = String(name) === selectedMetric.label ? selectedMetric : secondaryMetric; return [`${Number(value).toFixed(2)} ${metric?.unit ?? ''}`, name] }}/>
+                  <Tooltip labelFormatter={(value) => formatDisplayDate(Number(value), { includeTime: true })} formatter={(value, name) => { const metric = String(name) === selectedMetric.label ? selectedMetric : secondaryMetric; return [`${Number(value).toFixed(2)} ${metric?.unit ?? ''}`, name] }}/>
                   <ReferenceArea yAxisId="primary" y1={metricReference.min} y2={metricReference.max} fill="#62a77b" fillOpacity={0.22} strokeOpacity={0} ifOverflow="hidden"/>
                   <Area yAxisId="primary" type="monotone" dataKey="primary" name={selectedMetric.label} stroke={selectedMetric.color} strokeWidth={2.7} fill="url(#historyPrimaryFill)" dot={false} activeDot={{r:4}} connectNulls/>
                   <Line yAxisId="secondary" type="monotone" dataKey="secondary" name={secondaryMetric?.label ?? ''} stroke={secondaryMetric?.color ?? 'transparent'} strokeWidth={2.3} dot={false} activeDot={{r:4}} connectNulls/>

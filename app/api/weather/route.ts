@@ -79,7 +79,7 @@ export async function GET(request: Request) {
 
     const detailedDays = daily.time.map((date: string, index: number) => ({
       date,
-      day: weekdayFor(date, { weekday: 'short', day: 'numeric', month: 'short' }),
+      day: weekdayFor(date, { weekday: 'long' }),
       temperatureMax: readOpenMeteoNumber(daily.temperature_2m_max, index),
       temperatureMin: readOpenMeteoNumber(daily.temperature_2m_min, index),
       rainProbability: readOpenMeteoNumber(daily.precipitation_probability_max, index),

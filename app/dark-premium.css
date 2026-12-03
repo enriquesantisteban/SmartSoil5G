@@ -819,8 +819,14 @@ h1,
 
 .advice-summary strong,
 .recommend-title,
-.report-section strong {
+.report-section strong,
+.report-identity strong {
   color: #dce8dc;
+}
+
+.report-identity span,
+.report-identity small {
+  color: #b4c1b5;
 }
 
 .summary-icon,
@@ -899,6 +905,10 @@ h1,
 
 .ai-chart .recharts-area-area[fill="url(#aiConfidenceFill)"] {
   fill-opacity: 0.28 !important;
+}
+
+.ai-chart .recharts-area-area {
+  fill: none !important;
 }
 
 .recharts-default-tooltip,
@@ -1499,6 +1509,20 @@ h1,
 .report-metric:nth-child(2)::after,
 .report-metric:nth-child(3)::after {
   background: linear-gradient(90deg, #75b77d 0%, #344139 72%, #26332a 72%);
+}
+
+.report-metric {
+  min-width: 0;
+}
+
+.report-metric small,
+.report-metric span {
+  color: #b4c1b5;
+  line-height: 1.45;
+}
+
+.report-metric strong {
+  color: #f1f4ef;
 }
 
 .report-section {
@@ -2341,6 +2365,7 @@ h1,
 .weather-hourly-cards {
   display: grid;
   min-width: 0;
+  align-items: start;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 9px;
 }

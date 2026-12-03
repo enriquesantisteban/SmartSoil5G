@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '@/lib/date-format'
 import type { DenodlSnapshot, HydroBallProbe } from '@/lib/smartsoil-data'
 
 export type ForecastWeatherDay = {
@@ -106,7 +107,7 @@ export function createAiForecast(input: {
   const latest = measuredMoisture ?? threshold + 6
   const effectiveRain = rainResponsePerMm
   const projection: MoistureProjection[] = history.slice(-24).map((point) => ({
-    time: point.timestamp!, label: new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(point.timestamp!)),
+    time: point.timestamp!, label: formatDisplayDate(point.timestamp!, { includeTime: true }),
     historical: point.value, projected: null, lower: null, upper: null, kind: 'history',
     rain: weatherByDate.get(point.timestamp!.slice(0, 10))?.rain ?? null,
     temperatureMax: weatherByDate.get(point.timestamp!.slice(0, 10))?.temperatureMax ?? null,
@@ -138,7 +139,7 @@ export function createAiForecast(input: {
       : new Date(start.getTime() + (index + 1) * 86_400_000)
     const uncertainty = (historySufficient ? 0.8 : 2.5) * Math.sqrt(index + 1)
     projection.push({
-      time: when.toISOString(), label: day.date,
+      time: when.toISOString(), label: formatDisplayDate(day.date),
       historical: null, projected: Number(projected.toFixed(1)),
       lower: Number(Math.max(0, projected - uncertainty).toFixed(1)),
       upper: Number(Math.min(75, projected + uncertainty).toFixed(1)), kind: 'forecast', rain: day.rain,
