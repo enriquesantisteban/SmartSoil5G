@@ -101,6 +101,15 @@ function renderMarkdown(content: string): ReactNode[] {
   return blocks
 }
 
+function httpErrorMessage(status: number): string {
+  if (status === 400) return 'La solicitud del chat no tiene un formato válido. Revisa la pregunta e inténtalo de nuevo.'
+  if (status === 401 || status === 403) return 'Gemini rechazó la autenticación. Revisa la configuración del servidor.'
+  if (status === 404) return 'El modelo Gemini configurado no está disponible en el nivel gratuito.'
+  if (status === 429) return 'Se alcanzó la cuota gratuita de Gemini. Espera un poco antes de volver a intentarlo.'
+  if (status === 503 || status === 504) return 'El asistente no está disponible temporalmente. Inténtalo más tarde.'
+  return 'No se pudo completar la consulta. Inténtalo de nuevo.'
+}
+
 function ChatMiniChart({ chart }: { chart: ChatChart }) {
   const populated = chart.series.filter((series) => series.points.length > 0)
   const values = populated.flatMap((series) => series.points.map((point) => point.value))
@@ -160,12 +169,21 @@ export function AgronomicChat({ probe }: { probe: HydroBallProbe }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ probeId: probe.id, message: content, history: prior.slice(-6).map(({ role, content: message }) => ({ role, content: message })) }),
       })
-      const result = await response.json() as ApiReply
-      if (!response.ok || typeof result.answer !== 'string') throw new Error(result.error || 'Gemini no pudo responder a la consulta.')
-      setConversations((current) => ({ ...current, [probe.id]: [...(current[probe.id] ?? []), { role: 'assistant', content: result.answer!, provider: 'gemini', chart: result.chart }] }))
+      let result: ApiReply | null = null
+      try {
+        result = await response.json() as ApiReply
+      } catch {
+        result = null
+      }
+      if (!response.ok || !result || typeof result.answer !== 'string') {
+        throw new Error(result?.error || httpErrorMessage(response.status))
+      }
+      setConversations((current) => ({ ...current, [probe.id]: [...(current[probe.id] ?? []), { role: 'assistant', content: result.answer, provider: 'gemini', chart: result.chart }] }))
       if (result.context) setContextLabel(`${result.context.period} · suelo: ${result.context.soilSource} · meteo: ${result.context.weatherSource}`)
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Error de conexión. Inténtalo de nuevo.'
+      const message = error instanceof Error && error.name === 'TypeError'
+        ? 'No se pudo conectar con el asistente. Comprueba la conexión e inténtalo de nuevo.'
+        : error instanceof Error ? error.message : 'Error de conexión. Inténtalo de nuevo.'
       setConversations((current) => ({ ...current, [probe.id]: [...(current[probe.id] ?? []), { role: 'assistant', content: message, provider: 'error' }] }))
     } finally {
       setBusy(false)

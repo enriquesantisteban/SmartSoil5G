@@ -9,7 +9,8 @@ export const revalidate = 0
 export const maxDuration = 60
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const GEMINI_RESPONSE_TIMEOUT_MS = 30_000
+const GEMINI_RESPONSE_TIMEOUT_MS = 18_000
+const GEMINI_TOTAL_BUDGET_MS = 32_000
 const FREE_TIER_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'])
 const METRICS: Record<DenodlMeasurementKey, { label: string; unit: string }> = {
   humedad_volumetrica: { label: 'Humedad volumétrica', unit: '% VWC' },
@@ -46,6 +47,14 @@ type GeminiPart = {
   functionResponse?: { name: string; response: Record<string, unknown> }
 }
 type GeminiResponse = { candidates?: Array<{ content?: { parts?: GeminiPart[] } }> }
+type GeminiErrorResponse = { error?: { status?: unknown; code?: unknown } }
+
+class GeminiApiError extends Error {
+  constructor(readonly status: number, readonly providerCode: string) {
+    super(`Gemini API returned HTTP ${status}`)
+    this.name = 'GeminiApiError'
+  }
+}
 
 const EMPTY_SNAPSHOT: DenodlSnapshot = {
   source: 'demo',
@@ -71,6 +80,30 @@ function cleanForGemini(value: string): string {
     .replace(/\b(?:[A-Z0-9]{12,}|\d{9,})\b/gi, '[identificador omitido]')
     .replace(/\+?\d(?:[\s().-]*\d){8,}/g, '[dato omitido]')
     .slice(0, 1200)
+}
+
+function normalizeHistory(value: unknown): ChatMessage[] {
+  if (!Array.isArray(value)) return []
+  const messages: ChatMessage[] = []
+
+  for (const item of value.slice(-12)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const candidate = item as Partial<ChatMessage>
+    if ((candidate.role !== 'user' && candidate.role !== 'assistant') || typeof candidate.content !== 'string') continue
+    const content = cleanForGemini(candidate.content.slice(0, 1200)).trim()
+    if (!content) continue
+
+    if (candidate.role === 'user') {
+      if (messages.at(-1)?.role === 'user') messages.pop()
+      messages.push({ role: 'user', content })
+    } else if (messages.at(-1)?.role === 'user') {
+      messages.push({ role: 'assistant', content })
+    }
+  }
+
+  if (messages.at(-1)?.role === 'user') messages.pop()
+  const recentMessages = messages.slice(-6)
+  return recentMessages[0]?.role === 'assistant' ? recentMessages.slice(1) : recentMessages
 }
 
 function filterReadings(readings: DenodlReading[], start: number, end: number): DenodlReading[] {
@@ -247,24 +280,36 @@ async function executeTool(name: string, args: Record<string, unknown>, data: Ch
         const snapshot = probe.id === data.probe.id
           ? data.snapshot
           : await fetchDenodlSnapshot(data.from, data.to, probe.id)
-        const readings = snapshot.source === 'denodl'
-          ? filterReadings(snapshot.series[args.metric as DenodlMeasurementKey] ?? [], start, end)
-          : []
+        const sourceAvailable = snapshot.source === 'denodl'
+        const readings = sourceAvailable ? filterReadings(snapshot.series[args.metric] ?? [], start, end) : []
         return {
           parcela: `Parcela ${String.fromCharCode(65 + index)}`,
           cultivo: probe.crop,
-          summary: summarize(readings),
+          sourceAvailable,
+          summary: sourceAvailable ? summarize(readings) : null,
         }
-      } catch {
-        return { parcela: `Parcela ${String.fromCharCode(65 + index)}`, cultivo: probe.crop, summary: summarize([]) }
+      } catch (error) {
+        console.warn('[api/chat] Comparison source unavailable', {
+          parcelIndex: index,
+          errorName: error instanceof Error ? error.name : 'UnknownError',
+        })
+        return {
+          parcela: `Parcela ${String.fromCharCode(65 + index)}`,
+          cultivo: probe.crop,
+          sourceAvailable: false,
+          summary: null,
+        }
       }
     }))
     const metric = METRICS[args.metric]
-    const points = readingsByProbe
-      .filter((item) => item.summary.average !== null)
-      .map((item) => ({ label: `${item.parcela} · ${item.cultivo}`, value: Number(item.summary.average!.toFixed(2)) }))
+    const points = readingsByProbe.flatMap((item) => {
+      const average = item.summary?.average
+      return average === null || average === undefined
+        ? []
+        : [{ label: `${item.parcela} · ${item.cultivo}`, value: Number(average.toFixed(2)) }]
+    })
     const chart = { title: `${metric.label} · medias por parcela`, unit: metric.unit, series: [{ name: 'Media del periodo', points }] }
-    return { result: { metric: metric.label, unit: metric.unit, period: args.period, parcels: readingsByProbe, note: 'Las parcelas se muestran con etiquetas anónimas; las que no tienen lecturas se indican explícitamente.' }, chart }
+    return { result: { metric: metric.label, unit: metric.unit, period: args.period, parcels: readingsByProbe, note: 'Las parcelas se muestran con etiquetas anónimas; las lecturas ausentes y las fuentes no disponibles se distinguen explícitamente.' }, chart }
   }
 
   if (name === 'consultar_lluvia') {
@@ -337,31 +382,46 @@ const GEMINI_TOOLS = [{
     {
       name: 'consultar_lluvia',
       description: 'Consulta la previsión meteorológica registrada para lluvia y temperatura próxima.',
-      parameters: { type: 'OBJECT', properties: {} },
     },
     {
       name: 'evaluar_riego',
       description: 'Evalúa el riego con lecturas agregadas reales y lluvia disponible; expone el umbral orientativo existente.',
-      parameters: { type: 'OBJECT', properties: {} },
     },
     {
       name: 'tendencia_humedad',
       description: 'Consulta tendencia medida y proyección orientativa de humedad basada en lecturas reales y previsión meteorológica.',
-      parameters: { type: 'OBJECT', properties: {} },
     },
   ],
 }]
 
 function providerMessage(status: number): string {
+  if (status === 400) return 'Gemini rechazó el formato de la solicitud (HTTP 400). Se ha registrado el código técnico en el servidor; inténtalo de nuevo más tarde.'
   if (status === 401 || status === 403) return 'Gemini rechazó la autenticación o los permisos (401/403). Revisa GEMINI_API_KEY y el acceso de AI Studio; no se ha enviado ninguna petición a un servicio de pago.'
   if (status === 429) return 'Se alcanzó la cuota gratuita o el límite de solicitudes de Gemini (429). Espera a que se restablezca; no se activará facturación ni se usará otro modelo.'
-  if (status === 503 || status === 504) return 'Gemini no está disponible temporalmente o agotó el tiempo de respuesta (503/timeout). Inténtalo más tarde.'
+  if (status === 408 || status >= 500) return 'Gemini no está disponible temporalmente o agotó el tiempo de respuesta (503/timeout). Inténtalo más tarde.'
   if (status === 404) return 'El modelo configurado no está disponible en esta cuenta o ya no existe. Actualiza GEMINI_MODEL a gemini-3.5-flash-lite y vuelve a intentarlo; no se usará un modelo de pago.'
   return `Gemini no pudo completar la consulta (HTTP ${status}). Inténtalo de nuevo más tarde.`
 }
 
+async function throwGeminiApiError(response: Response): Promise<never> {
+  let providerCode = response.status === 400 ? 'INVALID_ARGUMENT' : `HTTP_${response.status}`
+  try {
+    const payload = await response.json() as GeminiErrorResponse
+    const status = payload.error?.status
+    if (typeof status === 'string' && /^[A-Z0-9_]{1,60}$/.test(status)) providerCode = status
+  } catch {
+    // Conserva solo el estado HTTP cuando la respuesta de error no es JSON válida.
+  }
+  throw new GeminiApiError(response.status, providerCode)
+}
+
+function providerResponseStatus(status: number): number {
+  if (status === 400 || status === 401 || status === 403 || status === 404 || status === 429) return status
+  return 503
+}
+
 function getErrorMessage(error: unknown): string {
-  if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+  if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError' || error.message === 'GEMINI_TIMEOUT')) {
     return 'Gemini agotó el tiempo de respuesta. Inténtalo de nuevo más tarde.'
   }
   return 'No se pudo conectar con Gemini. Comprueba la disponibilidad de la API e inténtalo de nuevo.'
@@ -376,8 +436,8 @@ async function ensureFreeModel(apiKey: string, model: string): Promise<void> {
     signal: AbortSignal.timeout(8000),
     cache: 'no-store',
   })
-  if (!response.ok) throw new Error(`GEMINI_HTTP_${response.status}`)
-  const details = await response.json()
+  if (!response.ok) await throwGeminiApiError(response)
+  const details = await response.json() as { supportedGenerationMethods?: unknown }
   if (!Array.isArray(details.supportedGenerationMethods) || !details.supportedGenerationMethods.includes('generateContent')) {
     throw new Error('GEMINI_MODEL_NOT_ALLOWED')
   }
@@ -392,7 +452,7 @@ async function generateWithGemini(apiKey: string, model: string, message: string
     'No afirmes que una métrica está disponible si el resumen tiene count 0. No reveles identificadores internos ni solicites datos personales.',
     `Contexto no sensible: cultivo ${data.probe.crop}; lecturas DENODL reales ${data.snapshot.source === 'denodl' ? 'disponibles' : 'no disponibles'}; previsión meteorológica ${data.weatherAvailable ? 'disponible' : 'no disponible'}.`,
   ].join(' ')
-  const contents: Array<{ role: 'user' | 'model' | 'function'; parts: GeminiPart[] }> = [
+  const contents: Array<{ role: 'user' | 'model'; parts: GeminiPart[] }> = [
     ...history.map((item) => ({
       role: item.role === 'assistant' ? 'model' as const : 'user' as const,
       parts: [{ text: item.content }],
@@ -400,12 +460,15 @@ async function generateWithGemini(apiKey: string, model: string, message: string
     { role: 'user', parts: [{ text: message }] },
   ]
   let latestChart: ChatChart | undefined
+  const deadline = Date.now() + GEMINI_TOTAL_BUDGET_MS
 
   for (let turn = 0; turn < 4; turn += 1) {
+    const remainingMs = deadline - Date.now()
+    if (remainingMs <= 0) throw new Error('GEMINI_TIMEOUT')
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      signal: AbortSignal.timeout(GEMINI_RESPONSE_TIMEOUT_MS),
+      signal: AbortSignal.timeout(Math.min(GEMINI_RESPONSE_TIMEOUT_MS, remainingMs)),
       cache: 'no-store',
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemInstruction }] },
@@ -415,7 +478,7 @@ async function generateWithGemini(apiKey: string, model: string, message: string
         generationConfig: { temperature: 0.25, maxOutputTokens: 600 },
       }),
     })
-    if (!response.ok) throw new Error(`GEMINI_HTTP_${response.status}`)
+    if (!response.ok) await throwGeminiApiError(response)
     const payload = await response.json() as GeminiResponse
     const parts = payload.candidates?.[0]?.content?.parts ?? []
     const functionCalls = parts.filter((part) => part.functionCall)
@@ -426,15 +489,14 @@ async function generateWithGemini(apiKey: string, model: string, message: string
     }
 
     contents.push({ role: 'model', parts })
+    const functionResponses: GeminiPart[] = []
     for (const part of functionCalls) {
       const call = part.functionCall!
       const toolResult = await executeTool(call.name, call.args ?? {}, data)
       if (toolResult.chart) latestChart = toolResult.chart
-      contents.push({
-        role: 'function',
-        parts: [{ functionResponse: { name: call.name, response: { result: toolResult.result } } }],
-      })
+      functionResponses.push({ functionResponse: { name: call.name, response: { result: toolResult.result } } })
     }
+    contents.push({ role: 'user', parts: functionResponses })
   }
   throw new Error('GEMINI_TOO_MANY_TOOL_CALLS')
 }
@@ -456,6 +518,8 @@ export async function POST(request: Request) {
   const message = typeof body.message === 'string' ? body.message.trim().slice(0, 1200) : ''
   if (!probe) return NextResponse.json({ error: 'La parcela seleccionada no está disponible para consultas.' }, { status: 400 })
   if (!message) return NextResponse.json({ error: 'Escribe una pregunta para continuar.' }, { status: 400 })
+  const safeMessage = cleanForGemini(message).trim()
+  if (!safeMessage) return NextResponse.json({ error: 'La pregunta no contiene texto que se pueda enviar al asistente.' }, { status: 400 })
 
   const apiKey = process.env.GEMINI_API_KEY?.trim()
   if (!apiKey) {
@@ -466,16 +530,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'GEMINI_MODEL no está en la lista de modelos compatibles con el nivel gratuito. No se usará un modelo de pago.' }, { status: 503 })
   }
 
-  const rawHistory: unknown[] = Array.isArray(body.history) ? body.history : []
-  const history: ChatMessage[] = rawHistory.filter((item): item is ChatMessage => {
-    if (!item || typeof item !== 'object') return false
-    const candidate = item as Partial<ChatMessage>
-    return (candidate.role === 'user' || candidate.role === 'assistant') && typeof candidate.content === 'string'
-  }).slice(-6).map((item) => ({ role: item.role, content: cleanForGemini(item.content.slice(0, 1200)) }))
+  const history = normalizeHistory(body.history)
 
   try {
     const [, data] = await Promise.all([ensureFreeModel(apiKey, model), loadChatData(probe)])
-    const result = await generateWithGemini(apiKey, model, cleanForGemini(message), history, data)
+    const result = await generateWithGemini(apiKey, model, safeMessage, history, data)
     return NextResponse.json({
       answer: result.answer,
       provider: 'gemini',
@@ -488,18 +547,44 @@ export async function POST(request: Request) {
     }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : ''
+    if (error instanceof GeminiApiError) {
+      console.warn('[api/chat] Gemini upstream error', {
+        status: error.status,
+        providerCode: error.providerCode,
+        category: error.status === 400
+          ? 'request_schema'
+          : error.status === 401 || error.status === 403
+            ? 'authentication'
+            : error.status === 404
+              ? 'model_unavailable'
+              : error.status === 429
+                ? 'quota'
+                : 'availability',
+      })
+      return NextResponse.json(
+        { error: providerMessage(error.status) },
+        { status: providerResponseStatus(error.status), headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
     if (errorMessage === 'GEMINI_MODEL_NOT_ALLOWED') {
+      console.warn('[api/chat] Rejected a model outside the free-tier allowlist.')
       return NextResponse.json({ error: 'GEMINI_MODEL debe ser gemini-3.5-flash-lite o gemini-3.1-flash-lite, modelos Flash-Lite con nivel gratuito documentado. No se intentará usar un modelo de pago.' }, { status: 503 })
     }
-    const statusMatch = /^GEMINI_HTTP_(\d{3})$/.exec(errorMessage)
-    const errorText = statusMatch
-      ? providerMessage(Number(statusMatch[1]))
-      : errorMessage === 'GEMINI_EMPTY_RESPONSE'
-        ? 'Gemini no devolvió una respuesta legible. Inténtalo de nuevo.'
+    const errorText = errorMessage === 'GEMINI_EMPTY_RESPONSE'
+      ? 'Gemini no devolvió una respuesta legible. Inténtalo de nuevo.'
+      : errorMessage === 'GEMINI_TOO_MANY_TOOL_CALLS'
+        ? 'Gemini no completó el análisis con las consultas permitidas. Prueba a concretar la pregunta.'
+        : getErrorMessage(error)
+    console.warn('[api/chat] Consulta no completada', {
+      category: errorMessage === 'GEMINI_EMPTY_RESPONSE'
+        ? 'empty_response'
         : errorMessage === 'GEMINI_TOO_MANY_TOOL_CALLS'
-          ? 'Gemini no completó el análisis con las consultas permitidas. Prueba a concretar la pregunta.'
-          : getErrorMessage(error)
-    console.warn('[api/chat] Consulta Gemini no completada:', errorText)
+          ? 'tool_limit'
+          : errorMessage === 'GEMINI_TIMEOUT' || error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
+            ? 'timeout'
+            : 'unavailable',
+      errorName: error instanceof Error ? error.name : 'UnknownError',
+    })
     return NextResponse.json({ error: errorText }, { status: 503, headers: { 'Cache-Control': 'no-store' } })
   }
 }

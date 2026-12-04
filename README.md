@@ -65,6 +65,8 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 
 `GEMINI_API_KEY` no debe llevar el prefijo `NEXT_PUBLIC_` ni incluirse en código cliente. `GEMINI_MODEL` acepta únicamente `gemini-3.5-flash-lite` o `gemini-3.1-flash-lite`, que Google documenta con entrada y salida gratuitas, además de function calling. El servidor comprueba en tiempo de ejecución que el modelo exista y permita `generateContent`. No se intenta cambiar a un modelo de pago cuando el modelo no está disponible. El nivel gratuito y sus cuotas dependen de la disponibilidad y condiciones vigentes de Google AI Studio; configura la clave sin activar facturación. Los errores de autenticación, cuota y disponibilidad se explican en el chat y no afectan al dashboard.
 
+Al probar una consulta que active herramientas, el servidor conserva los roles válidos de Gemini al enviar el resultado de cada función. Si Gemini rechaza una petición con HTTP 400, revisa el log `[api/chat] Gemini upstream error`: registra únicamente el estado HTTP, el código del proveedor y la categoría, nunca la API key, el historial ni la pregunta.
+
 Para probar localmente:
 
 1. Añade las dos variables anteriores a `.env.local` y reinicia `pnpm dev`.

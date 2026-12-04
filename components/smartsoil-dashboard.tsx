@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import { useMemo, useState } from 'react'
 import useSWR from 'swr'
@@ -7,7 +7,8 @@ import { Activity, AlertTriangle, Bell, Check, ChevronDown, Cloud, CloudRain, Dr
 import { createDenodlHydroBallSource, createOpenMeteoForecastSource, getCropMoistureThreshold, hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSoilMetadata, type HydroBallProbe } from '@/lib/smartsoil-data'
 import { AiForecastView, IrrigationPlanView, ParcelsView, ReportsView, SensorsView, WeatherView } from '@/components/dashboard-views'
 import type { AiForecastResult } from '@/lib/ai-forecast'
-import { formatDisplayDate } from '@/lib/date-format'
+import { formatCompactDisplayDate, formatDisplayDate } from '@/lib/date-format'
+import { useNarrowViewport } from '@/lib/use-narrow-viewport'
 import { AgronomicChat } from '@/components/agronomic-chat'
 function DecisionKpi({ icon: Icon, label, value, unit, detail, tone = 'green' }: { icon: typeof Droplets; label: string; value: string; unit?: string; detail: string; tone?: string }) {
   return <article className={`metric-card decision-kpi metric-${tone}`}><div className="metric-top"><div className="metric-icon"><Icon size={17} strokeWidth={1.8}/></div><span className="metric-context">{label}</span></div><div className="metric-reading"><strong>{value}</strong>{unit && <span>{unit}</span>}</div><p className="kpi-detail">{detail}</p></article>
@@ -80,6 +81,7 @@ const metricScales: Record<DenodlMeasurementKey, MetricScale> = {
 }
 
 export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string }) {
+  const isNarrowViewport = useNarrowViewport()
   const [activeView, setActiveView] = useState<'resumen' | 'riego' | 'tiempo' | 'parcelas' | 'sensores' | 'informes'>('resumen')
   const probeOptions = useMemo<HydroBallProbe[]>(() => {
     if (hydroBallProbes.some((probe) => probe.id === initialProbeId)) return hydroBallProbes
@@ -335,7 +337,9 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
     metricReference,
   )
   const metricLastTimestamp = hydroBallData?.series[activeMetric]?.at(-1)?.timestamp
-  const historyTick = (timestamp: number) => formatDisplayDate(timestamp)
+  const historyTick = (timestamp: number) => isNarrowViewport
+    ? formatCompactDisplayDate(timestamp, historyDays === 1)
+    : formatDisplayDate(timestamp)
   const historyRangeLabel = `${formatDisplayDate(historyWindow.from)} – ${formatDisplayDate(historyWindow.to)}`
   const selectPrimaryMetric = (key: DenodlMeasurementKey) => {
     if (key === activeMetric) {
@@ -390,7 +394,7 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
                 <ComposedChart data={historyData} margin={{ top: 18, right: 28, left: 8, bottom: 20 }}>
                   <defs><linearGradient id="historyPrimaryFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={selectedMetric.color} stopOpacity={0.19}/><stop offset="100%" stopColor={selectedMetric.color} stopOpacity={0.015}/></linearGradient></defs>
                   <CartesianGrid vertical={false} stroke="#e9efe9" strokeDasharray="3 5"/>
-                  <XAxis type="number" dataKey="timestamp" domain={['dataMin','dataMax']} tickFormatter={historyTick} tick={{fill:'#69796e',fontSize:9}} axisLine={false} tickLine={false} minTickGap={30} allowDataOverflow={false} label={{ value: 'Fecha', position: 'insideBottom', offset: -12, fill: '#69796e', fontSize: 10}}/>
+                  <XAxis type="number" dataKey="timestamp" domain={['dataMin','dataMax']} tickFormatter={historyTick} tick={{fill:'#69796e',fontSize:isNarrowViewport ? 8 : 9}} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={isNarrowViewport ? 24 : 30} tickMargin={6} padding={isNarrowViewport ? { left: 10, right: 12 } : undefined} allowDataOverflow={false} label={{ value: 'Fecha', position: 'insideBottom', offset: -12, fill: '#69796e', fontSize: 10}}/>
                   <YAxis yAxisId="primary" domain={primaryScale.domain} ticks={primaryScale.ticks} tick={{fill:'#69796e',fontSize:9}} axisLine={false} tickLine={false} width={50} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${selectedMetric.label} (${selectedMetric.unit})`, angle: -90, position: 'insideLeft', fill: selectedMetric.color, fontSize: 10}}/>
                   {secondaryMetric && <YAxis yAxisId="secondary" orientation="right" domain={secondaryScale?.domain ?? [0, 1]} ticks={secondaryScale?.ticks} tick={{fill:secondaryMetric.color,fontSize:9}} axisLine={false} tickLine={false} width={60} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${secondaryMetric.label} (${secondaryMetric.unit})`, angle: 90, position: 'insideRight', fill: secondaryMetric.color, fontSize: 10}}/>}
                   <Tooltip labelFormatter={(value) => formatDisplayDate(Number(value), { includeTime: true })} formatter={(value, name) => { const metric = String(name) === selectedMetric.label ? selectedMetric : secondaryMetric; return [`${Number(value).toFixed(2)} ${metric?.unit ?? ''}`, name] }}/>
