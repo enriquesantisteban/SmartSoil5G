@@ -1908,6 +1908,134 @@ h1,
   color: #91a095;
 }
 
+.chat-header > button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.chat-markdown {
+  color: #dce8dc;
+  font-size: 10px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.chat-markdown p + p,
+.chat-markdown ul + p,
+.chat-markdown ol + p {
+  margin-top: 7px;
+}
+
+.chat-markdown ul,
+.chat-markdown ol {
+  display: grid;
+  gap: 4px;
+  padding-left: 17px;
+  margin: 5px 0;
+}
+
+.chat-markdown li {
+  padding-left: 2px;
+}
+
+.chat-markdown-heading {
+  display: block;
+  margin: 7px 0 4px;
+  color: #e8eee7;
+}
+
+.chat-table-wrap {
+  max-width: 100%;
+  margin: 7px 0;
+  overflow-x: auto;
+}
+
+.chat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8px;
+}
+
+.chat-table th,
+.chat-table td {
+  padding: 5px 6px;
+  border: 1px solid #405044;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.chat-table th {
+  background: #26372a;
+  color: #dce8dc;
+}
+
+.chat-chart {
+  margin: 8px 0 2px;
+  padding: 7px;
+  border: 1px solid #405044;
+  border-radius: 8px;
+  background: #151f19;
+}
+
+.chat-chart figcaption {
+  color: #dce8dc;
+  font-size: 8px;
+  font-weight: 650;
+}
+
+.chat-chart svg {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  overflow: visible;
+}
+
+.chat-chart-axis {
+  stroke: #405044;
+  stroke-width: 1;
+}
+
+.chat-chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chat-chart-label {
+  fill: #91a095;
+  font-size: 7px;
+}
+
+.chat-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  color: #a2b1a4;
+  font-size: 7px;
+}
+
+.chat-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.chat-chart-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.chat-error {
+  border-color: #785044;
+  background: #35251f;
+}
+
+.chat-error .chat-markdown {
+  color: #f0c4ae;
+}
+
 .chat-compose textarea {
   border-color: #405044;
   background: #101713;

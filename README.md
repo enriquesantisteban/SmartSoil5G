@@ -51,3 +51,25 @@ smartsoil-5g/
 
 ## 👨‍💻 Creador del Proyecto
 Desarrollado por Enrique Santisteban Fernández
+
+## Asistente agronómico Gemini
+
+El botón flotante **Asistente agronómico** consulta las lecturas DENODL en modo de solo lectura y muestra respuestas Gemini, agregados, comparativas y gráficos sencillos. Si DENODL no entrega lecturas reales, el chat informa que faltan datos en vez de presentar valores de demostración como reales.
+
+Configura estas variables únicamente en el entorno del servidor (por ejemplo, `.env.local` para desarrollo o las variables de entorno del despliegue):
+
+```env
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash-lite
+```
+
+`GEMINI_API_KEY` no debe llevar el prefijo `NEXT_PUBLIC_` ni incluirse en código cliente. `GEMINI_MODEL` acepta únicamente `gemini-2.5-flash-lite` o `gemini-2.5-flash`; el servidor comprueba en tiempo de ejecución que el modelo exista y permita `generateContent`. No se intenta cambiar a un modelo de pago cuando el modelo no está disponible. El nivel gratuito y sus cuotas dependen de la disponibilidad y condiciones vigentes de Google AI Studio; configura la clave sin activar facturación. Los errores de autenticación, cuota y disponibilidad se explican en el chat y no afectan al dashboard.
+
+Para probar localmente:
+
+1. Añade las dos variables anteriores a `.env.local` y reinicia `pnpm dev`.
+2. Asegúrate de tener configuradas las variables existentes `DENODL_API_KEY` y `DENODL_DEVICE_ID` si quieres consultar lecturas reales.
+3. Abre el asistente en la esquina inferior derecha, pregunta por una métrica o usa los chips de acceso rápido; prueba también una comparativa o una consulta sin lecturas.
+4. Si Gemini no está configurado, el modelo no está disponible o se alcanza la cuota, revisa el mensaje del chat. No es necesario habilitar facturación para ejecutar el proyecto.
+
+Las herramientas del modelo solo aceptan métricas, periodos y sondas de listas permitidas. Las lecturas se filtran y agregan en el servidor; Gemini recibe únicamente resúmenes anonimizados y datos meteorológicos necesarios, nunca credenciales, coordenadas ni identificadores de dispositivos. El historial vive en la sesión de la página y se puede limpiar desde el chat.
