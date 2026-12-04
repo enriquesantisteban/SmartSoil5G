@@ -60,10 +60,10 @@ Configura estas variables únicamente en el entorno del servidor (por ejemplo, `
 
 ```env
 GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.5-flash-lite
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
-`GEMINI_API_KEY` no debe llevar el prefijo `NEXT_PUBLIC_` ni incluirse en código cliente. `GEMINI_MODEL` acepta únicamente `gemini-2.5-flash-lite` o `gemini-2.5-flash`; el servidor comprueba en tiempo de ejecución que el modelo exista y permita `generateContent`. No se intenta cambiar a un modelo de pago cuando el modelo no está disponible. El nivel gratuito y sus cuotas dependen de la disponibilidad y condiciones vigentes de Google AI Studio; configura la clave sin activar facturación. Los errores de autenticación, cuota y disponibilidad se explican en el chat y no afectan al dashboard.
+`GEMINI_API_KEY` no debe llevar el prefijo `NEXT_PUBLIC_` ni incluirse en código cliente. `GEMINI_MODEL` acepta únicamente `gemini-3.5-flash-lite` o `gemini-3.1-flash-lite`, que Google documenta con entrada y salida gratuitas, además de function calling. El servidor comprueba en tiempo de ejecución que el modelo exista y permita `generateContent`. No se intenta cambiar a un modelo de pago cuando el modelo no está disponible. El nivel gratuito y sus cuotas dependen de la disponibilidad y condiciones vigentes de Google AI Studio; configura la clave sin activar facturación. Los errores de autenticación, cuota y disponibilidad se explican en el chat y no afectan al dashboard.
 
 Para probar localmente:
 

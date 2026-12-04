@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const FREE_TIER_MODELS = new Set(['gemini-2.5-flash-lite', 'gemini-2.5-flash'])
+const FREE_TIER_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'])
 const METRICS: Record<DenodlMeasurementKey, { label: string; unit: string }> = {
   humedad_volumetrica: { label: 'Humedad volumétrica', unit: '% VWC' },
   temperatura_suelo: { label: 'Temperatura del suelo', unit: '°C' },
@@ -354,7 +354,7 @@ function providerMessage(status: number): string {
   if (status === 401 || status === 403) return 'Gemini rechazó la autenticación o los permisos (401/403). Revisa GEMINI_API_KEY y el acceso de AI Studio; no se ha enviado ninguna petición a un servicio de pago.'
   if (status === 429) return 'Se alcanzó la cuota gratuita o el límite de solicitudes de Gemini (429). Espera a que se restablezca; no se activará facturación ni se usará otro modelo.'
   if (status === 503 || status === 504) return 'Gemini no está disponible temporalmente o agotó el tiempo de respuesta (503/timeout). Inténtalo más tarde.'
-  if (status === 404) return 'El modelo Gemini configurado no está disponible. Comprueba GEMINI_MODEL y que el modelo siga habilitado en el nivel gratuito.'
+  if (status === 404) return 'El modelo configurado no está disponible en esta cuenta o ya no existe. Actualiza GEMINI_MODEL a gemini-3.5-flash-lite y vuelve a intentarlo; no se usará un modelo de pago.'
   return `Gemini no pudo completar la consulta (HTTP ${status}). Inténtalo de nuevo más tarde.`
 }
 
@@ -459,7 +459,7 @@ export async function POST(request: Request) {
   if (!apiKey) {
     return NextResponse.json({ error: 'El asistente requiere GEMINI_API_KEY en el servidor. Configúrala para habilitar Gemini; el dashboard seguirá funcionando sin ella.' }, { status: 503 })
   }
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash-lite'
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite'
   if (!FREE_TIER_MODELS.has(model)) {
     return NextResponse.json({ error: 'GEMINI_MODEL no está en la lista de modelos compatibles con el nivel gratuito. No se usará un modelo de pago.' }, { status: 503 })
   }
@@ -488,7 +488,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : ''
     if (errorMessage === 'GEMINI_MODEL_NOT_ALLOWED') {
-      return NextResponse.json({ error: 'El modelo configurado no está disponible para generación en el nivel gratuito. Revisa GEMINI_MODEL; no se intentará usar un modelo de pago.' }, { status: 503 })
+      return NextResponse.json({ error: 'GEMINI_MODEL debe ser gemini-3.5-flash-lite o gemini-3.1-flash-lite, modelos Flash-Lite con nivel gratuito documentado. No se intentará usar un modelo de pago.' }, { status: 503 })
     }
     const statusMatch = /^GEMINI_HTTP_(\d{3})$/.exec(errorMessage)
     const errorText = statusMatch
