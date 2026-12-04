@@ -6,8 +6,10 @@ import { hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, ty
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
+export const maxDuration = 60
 
 const DAY_MS = 24 * 60 * 60 * 1000
+const GEMINI_RESPONSE_TIMEOUT_MS = 30_000
 const FREE_TIER_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'])
 const METRICS: Record<DenodlMeasurementKey, { label: string; unit: string }> = {
   humedad_volumetrica: { label: 'Humedad volumétrica', unit: '% VWC' },
@@ -403,7 +405,7 @@ async function generateWithGemini(apiKey: string, model: string, message: string
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(GEMINI_RESPONSE_TIMEOUT_MS),
       cache: 'no-store',
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemInstruction }] },
@@ -472,8 +474,7 @@ export async function POST(request: Request) {
   }).slice(-6).map((item) => ({ role: item.role, content: cleanForGemini(item.content.slice(0, 1200)) }))
 
   try {
-    await ensureFreeModel(apiKey, model)
-    const data = await loadChatData(probe)
+    const [, data] = await Promise.all([ensureFreeModel(apiKey, model), loadChatData(probe)])
     const result = await generateWithGemini(apiKey, model, cleanForGemini(message), history, data)
     return NextResponse.json({
       answer: result.answer,
