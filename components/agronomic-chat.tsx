@@ -6,10 +6,10 @@ import type { HydroBallProbe } from '@/lib/smartsoil-data'
 
 type ChartSeries = { name: string; points: Array<{ label: string; value: number }> }
 type ChatChart = { title: string; unit: string; series: ChartSeries[] }
-type Message = { role: 'user' | 'assistant'; content: string; provider?: 'gemini' | 'error'; chart?: ChatChart }
+type Message = { role: 'user' | 'assistant'; content: string; provider?: 'gemini' | 'smartsoil' | 'error'; chart?: ChatChart }
 type ApiReply = {
   answer?: string
-  provider?: 'gemini'
+  provider?: 'gemini' | 'smartsoil'
   chart?: ChatChart
   context?: { period: string; soilSource: string; weatherSource: string }
   error?: string
@@ -178,7 +178,10 @@ export function AgronomicChat({ probe }: { probe: HydroBallProbe }) {
       if (!response.ok || !result || typeof result.answer !== 'string') {
         throw new Error(result?.error || httpErrorMessage(response.status))
       }
-      setConversations((current) => ({ ...current, [probe.id]: [...(current[probe.id] ?? []), { role: 'assistant', content: result.answer, provider: 'gemini', chart: result.chart }] }))
+      const answer = result.answer
+      const chart = result.chart
+      const provider = result.provider ?? 'gemini'
+      setConversations((current) => ({ ...current, [probe.id]: [...(current[probe.id] ?? []), { role: 'assistant', content: answer, provider, chart }] }))
       if (result.context) setContextLabel(`${result.context.period} · suelo: ${result.context.soilSource} · meteo: ${result.context.weatherSource}`)
     } catch (error) {
       const message = error instanceof Error && error.name === 'TypeError'
@@ -206,9 +209,9 @@ export function AgronomicChat({ probe }: { probe: HydroBallProbe }) {
       <header className="chat-header"><span className="chat-avatar"><Sprout size={18}/></span><div><strong>Asistente agronómico</strong><small>Contexto activo · {probe.plot}</small></div><button aria-label="Limpiar conversación" title="Limpiar conversación" disabled={busy || !messages.length} onClick={clearConversation}><Trash2 size={15}/></button><button aria-label="Cerrar chat" onClick={() => setOpen(false)}><X size={17}/></button></header>
       <div className="chat-context"><strong>{parcelLabel}</strong><span>{contextLabel || 'Consultará lecturas agregadas y previsión actualizada al responder'}</span></div>
       <div className="chat-messages" aria-live="polite">
-        {!messages.length && <div className="chat-welcome"><span className="chat-bot-icon"><Bot size={18}/></span><strong>¿Qué necesitas saber de esta parcela?</strong><p>Gemini analizará mediciones reales, comparativas y previsión disponible. No se envían identificadores ni coordenadas al modelo.</p><div className="chat-suggestions">{quickQuestions.map(({ label, icon: Icon }) => <button key={label} onClick={() => void sendMessage(label)}><Icon size={13}/>{label}</button>)}</div></div>}
-        {messages.map((message, index) => <article key={`${probe.id}-${index}`} className={`chat-message chat-${message.role}${message.provider === 'error' ? ' chat-error' : ''}`}><span>{message.role === 'assistant' ? <Bot size={13}/> : 'Tú'}</span><div className="chat-markdown">{renderMarkdown(message.content)}</div>{message.chart && <ChatMiniChart chart={message.chart}/ >}{message.role === 'assistant' && message.provider && <small>{message.provider === 'error' ? 'Limitación del servicio' : 'Gemini · datos agregados'}</small>}</article>)}
-        {busy && <div className="chat-thinking"><LoaderCircle size={15} className="chat-spinner"/>Consultando lecturas y Gemini…</div>}
+        {!messages.length && <div className="chat-welcome"><span className="chat-bot-icon"><Bot size={18}/></span><strong>¿Qué necesitas saber de esta parcela?</strong><p>El asistente analizará mediciones reales, comparativas y previsiones. No se envían identificadores ni coordenadas a Gemini.</p><div className="chat-suggestions">{quickQuestions.map(({ label, icon: Icon }) => <button key={label} onClick={() => void sendMessage(label)}><Icon size={13}/>{label}</button>)}</div></div>}
+        {messages.map((message, index) => <article key={`${probe.id}-${index}`} className={`chat-message chat-${message.role}${message.provider === 'error' ? ' chat-error' : ''}`}><span>{message.role === 'assistant' ? <Bot size={13}/> : 'Tú'}</span><div className="chat-markdown">{renderMarkdown(message.content)}</div>{message.chart && <ChatMiniChart chart={message.chart}/ >}{message.role === 'assistant' && message.provider && <small>{message.provider === 'error' ? 'Limitación del servicio' : message.provider === 'smartsoil' ? 'Análisis SmartSoil · riego' : 'Gemini · datos agregados'}</small>}</article>)}
+        {busy && <div className="chat-thinking"><LoaderCircle size={15} className="chat-spinner"/>Analizando lecturas y previsión…</div>}
       </div>
       <form className="chat-compose" onSubmit={onSubmit}><label className="sr-only" htmlFor="agronomic-question">Tu pregunta</label><textarea id="agronomic-question" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendMessage(draft) } }} placeholder="Pregunta sobre riego, humedad, cultivo…" rows={2} maxLength={1200}/><button type="submit" disabled={busy || !draft.trim()} aria-label="Enviar pregunta"><Send size={16}/></button><small>La decisión final debe considerar la inspección de campo.</small></form>
     </section>}

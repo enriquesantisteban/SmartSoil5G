@@ -3,6 +3,7 @@ import 'server-only'
 import type { DenodlCurveMeasure, DenodlMeasurementKey, DenodlSnapshot, DenodlSoilMetadata, DenodlSoilProfile, DenodlStatusRange } from '@/lib/smartsoil-data'
 
 const DENODL_BASE_URL = 'https://z.denodl.com'
+const MAX_DENODL_DATA_RANGE_MS = 14 * 24 * 60 * 60 * 1000
 const SERIES_ALIASES: Record<string, DenodlMeasurementKey> = {
   SOIL_TEMPERATURE: 'temperatura_suelo',
   TEMPERATURE: 'temperatura_suelo',
@@ -428,22 +429,62 @@ export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: stri
 
   const headers = { Accept: 'application/json', Authorization: `Bearer ${apiKey}` }
   const requestOptions: RequestInit = { headers, cache: 'no-store', signal: AbortSignal.timeout(8000) }
-  const dataUrl = new URL(`/dapi/v2/data/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL)
-  dataUrl.search = new URLSearchParams({ datetimeFrom, datetimeTo }).toString()
+  const start = Date.parse(datetimeFrom)
+  const end = Date.parse(datetimeTo)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) {
+    throw new Error('El intervalo de fechas solicitado a DENODL no es válido.')
+  }
 
-  const [dataResult, geometryResult] = await Promise.allSettled([
-    fetch(dataUrl, requestOptions),
-    fetch(new URL(`/dapi/v2/geom/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL), requestOptions),
+  const ranges: Array<{ datetimeFrom: string; datetimeTo: string }> = []
+  for (let rangeStart = start; rangeStart < end;) {
+    const rangeEnd = Math.min(rangeStart + MAX_DENODL_DATA_RANGE_MS, end)
+    ranges.push({ datetimeFrom: new Date(rangeStart).toISOString(), datetimeTo: new Date(rangeEnd).toISOString() })
+    rangeStart = rangeEnd
+  }
+  const dataUrls = ranges.map((range) => {
+    const url = new URL(`/dapi/v2/data/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL)
+    url.search = new URLSearchParams(range).toString()
+    return url
+  })
+
+  const [dataResults, geometryResult] = await Promise.all([
+    Promise.allSettled(dataUrls.map((url) => fetch(url, requestOptions))),
+    fetch(new URL(`/dapi/v2/geom/${encodeURIComponent(deviceId)}`, DENODL_BASE_URL), requestOptions).then(
+      (response) => ({ status: 'fulfilled' as const, value: response }),
+      (reason: unknown) => ({ status: 'rejected' as const, reason }),
+    ),
   ])
-  const dataResponse = dataResult.status === 'fulfilled' ? dataResult.value : null
+  const dataResponses = dataResults.map((result) => result.status === 'fulfilled' ? result.value : null)
   const geometryResponse = geometryResult.status === 'fulfilled' ? geometryResult.value : null
-  const [dataPayload, geometryPayload] = await Promise.all([
-    dataResponse?.ok ? dataResponse.json().catch(() => null) : Promise.resolve(null),
+  const [dataPayloads, geometryPayload] = await Promise.all([
+    Promise.all(dataResponses.map((response) => response?.ok ? response.json().catch(() => null) : Promise.resolve(null))),
     geometryResponse?.ok ? geometryResponse.json().catch(() => null) : Promise.resolve(null),
   ])
 
-  const coordinates = extractDenodlCoordinates(dataPayload) ?? extractDenodlCoordinates(geometryPayload)
-  const series = dataPayload ? normalizeDenodlSeries(dataPayload) : {}
+  const allDataAvailable = dataResponses.every((response) => response?.ok) && dataPayloads.every((payload) => payload !== null)
+  const coordinates = dataPayloads.map(extractDenodlCoordinates).find((value) => value !== null) ?? extractDenodlCoordinates(geometryPayload)
+  const series: DenodlSnapshot['series'] = {}
+  if (allDataAvailable) {
+    for (const payload of dataPayloads) {
+      const chunkSeries = normalizeDenodlSeries(payload)
+      for (const [key, readings] of Object.entries(chunkSeries)) {
+        const combined = series[key as DenodlMeasurementKey] ?? (series[key as DenodlMeasurementKey] = [])
+        combined.push(...(readings ?? []))
+      }
+    }
+    for (const readings of Object.values(series)) {
+      const seen = new Set<string>()
+      const uniqueReadings = readings?.filter((reading) => {
+        if (!reading.timestamp) return true
+        const identity = `${reading.timestamp}:${reading.value}`
+        if (seen.has(identity)) return false
+        seen.add(identity)
+        return true
+      })
+      if (uniqueReadings) readings.splice(0, readings.length, ...uniqueReadings)
+      readings?.sort((left, right) => (left.timestamp ?? '').localeCompare(right.timestamp ?? ''))
+    }
+  }
   const hasData = Object.values(series).some((readings) => readings && readings.length > 0)
 
   return {

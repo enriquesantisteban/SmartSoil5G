@@ -40,7 +40,7 @@ export type AiForecastResult = {
   projection: MoistureProjection[]
   alerts: string[]
   recommendation: { text: string; waterLitresPerM2: number; reason: string }
-  training: { moistureReadings: number; distinctSoilDays: number; weatherDays: number; rainResponsePerMm: number; et0Sensitivity: number; detectedIrrigationEvents: number; recentResidualPerDay: number; sensorReadings: Record<keyof NonNullable<DenodlSnapshot['series']>, number> }
+  training: { moistureReadings: number; distinctSoilDays: number; weatherDays: number; rainResponsePerMm: number; rainResponseCalibrated: boolean; et0Sensitivity: number; et0SensitivityCalibrated: boolean; detectedIrrigationEvents: number; recentResidualPerDay: number; sensorReadings: Record<keyof NonNullable<DenodlSnapshot['series']>, number> }
 }
 
 export function createAiForecast(input: {
@@ -166,13 +166,13 @@ export function createAiForecast(input: {
   const target = threshold + 5
   const rainCredit = weather.slice(0, 2).reduce((sum, day) => sum + day.rain * effectiveRain, 0)
   const measuredTension = snapshot.series.tension_hidrica?.at(-1)?.value ?? null
-  const forecastStressSoon = projection.filter((point) => point.kind === 'forecast' && point.label !== 'Ahora').slice(0, 3).some((point) => point.lower !== null && point.lower <= threshold)
+  const forecastStressSoon = projection.filter((point) => point.kind === 'forecast' && point.label !== 'Ahora').slice(0, 2).some((point) => point.lower !== null && point.lower <= threshold)
   const irrigationNeeded = measuredMoisture !== null && (measuredMoisture < threshold || (measuredTension !== null && measuredTension >= 50) || forecastStressSoon)
   const waterLitresPerM2 = !irrigationNeeded || measuredMoisture === null ? 0 : Number(Math.max(0, (target - measuredMoisture) * 3 - rainCredit).toFixed(1))
   const recommendation = measuredMoisture === null
     ? { text: 'A\u00fan no puedo recomendar un riego: falta una lectura de humedad de esta parcela. Comprueba que la sonda est\u00e9 conectada y vuelve a consultar cuando llegue una medida.', waterLitresPerM2: 0, reason: 'No se ha recibido ninguna lectura de humedad del suelo para esta parcela.' }
     : waterLitresPerM2 > 0
-      ? { text: `Valora aplicar ${waterLitresPerM2} L/m² y vuelve a comprobar la sonda después del riego.`, waterLitresPerM2, reason: `La humedad actual o la proyección a 48 h alcanza el umbral de ${threshold}% VWC${measuredTension !== null && measuredTension >= 50 ? ` y la tensión es elevada (${measuredTension.toFixed(1)} kPa)` : ''}. Se estima una reposición hasta ${target}% descontando el 55% de la lluvia a 48 h. Conversión orientativa para 30 cm de raíz: 1 punto VWC ≈ 3 L/m².` }
+      ? { text: `Valora aplicar ${waterLitresPerM2} L/m² y vuelve a comprobar la sonda después del riego.`, waterLitresPerM2, reason: `La humedad actual o la proyección a 48 h alcanza el umbral de ${threshold}% VWC${measuredTension !== null && measuredTension >= 50 ? ` y la tensión es elevada (${measuredTension.toFixed(1)} kPa)` : ''}. Se estima una reposición hasta ${target}% descontando la respuesta a la lluvia estimada en ${effectiveRain.toFixed(2)} puntos VWC/mm${rainEvents.length ? ' según el histórico' : ' con un valor orientativo por falta de eventos históricos'}. Conversión orientativa para 30 cm de raíz: 1 punto VWC ≈ 3 L/m².` }
       : weather.length === 0
         ? { text: 'La lectura está por encima del umbral actual. Sin previsión meteorológica no puedo estimar su evolución; vuelve a medir y consulta de nuevo cuando haya datos de clima.', waterLitresPerM2: 0, reason: `Humedad actual ${measuredMoisture.toFixed(1)}% VWC frente al umbral de ${threshold}%.${measuredTension === null ? '' : ` La tensión medida es ${measuredTension.toFixed(1)} kPa.`}` }
         : { text: 'No hace falta regar ahora: la humedad se mantiene por encima del umbral y no se prevé que lo cruce en las próximas 48 h. Vuelve a medir mañana y ajusta según la tendencia y la lluvia.', waterLitresPerM2: 0, reason: `Humedad actual ${measuredMoisture.toFixed(1)}% VWC frente al umbral de ${threshold}%; no se detecta déficit actual o próximo${measuredTension === null ? '' : ` y la tensión es ${measuredTension.toFixed(1)} kPa`}.` }
@@ -181,6 +181,6 @@ export function createAiForecast(input: {
     probeId: probe.id, crop: probe.crop, source: historySufficient ? 'model' : 'fallback', historySufficient,
     measuredMoisture, threshold, coordinates: input.coordinates, weatherSource: input.weatherSource,
     history: history.slice(-168).map((point) => ({ time: point.timestamp, value: point.value })), projection, alerts, recommendation,
-    training: { moistureReadings: history.length, distinctSoilDays: dailyMoisture.length, weatherDays: dailyChanges.length, rainResponsePerMm: Number(rainResponsePerMm.toFixed(3)), et0Sensitivity: Number(et0Sensitivity.toFixed(3)), detectedIrrigationEvents, recentResidualPerDay: Number(recentResidualPerDay.toFixed(3)), sensorReadings: { humedad_volumetrica: history.length, tension_hidrica: snapshot.series.tension_hidrica?.length ?? 0, temperatura_suelo: snapshot.series.temperatura_suelo?.length ?? 0, conductividad_aparente: snapshot.series.conductividad_aparente?.length ?? 0, conductividad_poro: snapshot.series.conductividad_poro?.length ?? 0 } },
+    training: { moistureReadings: history.length, distinctSoilDays: dailyMoisture.length, weatherDays: dailyChanges.length, rainResponsePerMm: Number(rainResponsePerMm.toFixed(3)), rainResponseCalibrated: rainEvents.length > 0, et0Sensitivity: Number(et0Sensitivity.toFixed(3)), et0SensitivityCalibrated: dryDays.length > 0, detectedIrrigationEvents, recentResidualPerDay: Number(recentResidualPerDay.toFixed(3)), sensorReadings: { humedad_volumetrica: history.length, tension_hidrica: snapshot.series.tension_hidrica?.length ?? 0, temperatura_suelo: snapshot.series.temperatura_suelo?.length ?? 0, conductividad_aparente: snapshot.series.conductividad_aparente?.length ?? 0, conductividad_poro: snapshot.series.conductividad_poro?.length ?? 0 } },
   }
 }
