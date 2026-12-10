@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 import type { TouchEvent as ReactTouchEvent } from 'react'
 import useSWR from 'swr'
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Activity, AlertTriangle, Bell, Check, ChevronDown, Cloud, CloudRain, Droplets, Leaf, MapPin, Menu, MoreHorizontal, Radio, Thermometer, Wind, Zap, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Activity, AlertTriangle, Bell, Check, ChevronDown, Cloud, CloudRain, Droplets, Leaf, MapPin, Menu, MoreHorizontal, Plus, Radio, Thermometer, Wind, Zap, ChevronLeft, ChevronRight } from 'lucide-react'
 import { createDenodlHydroBallSource, createOpenMeteoForecastSource, getCropMoistureThreshold, hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSoilMetadata, type HydroBallProbe } from '@/lib/smartsoil-data'
 import { AiForecastView, IrrigationPlanView, ParcelsView, ReportsView, SensorsView, WeatherView } from '@/components/dashboard-views'
 import type { AiForecastResult } from '@/lib/ai-forecast'
@@ -411,7 +411,36 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
         <section className="field-workspace stats-workspace" aria-label="Estadísticas de parcela">
           
           <aside className="panel history-panel"><div className="history-heading"><div><div className="section-kicker">ESTADÍSTICAS DE PARCELA</div><h2>{selectedMetric.label}</h2><p>Última lectura: {metricLastTimestamp ? formatDisplayDate(metricLastTimestamp, { includeTime: true }) : 'sin dato reciente'} · {selectedProbe.plot}</p></div><span className="metric-unit-pill">{selectedMetric.unit}</span></div>
-            <div className="interactive-metrics">{metricOptions.map(({ key, label, unit, Icon }) => { const primary = activeMetric === key; const comparison = Boolean(secondaryMetric && secondaryMetric.key === key); const cardClass = primary ? "metric-primary" : comparison ? "metric-comparison" : ""; return <div key={key} className={"interactive-metric " + cardClass}><button type="button" className="metric-primary-point" aria-label={primary ? "M\u00e9trica principal: " + label : "Usar " + label + " como m\u00e9trica principal"} aria-pressed={primary} title={primary ? "M\u00e9trica principal - eje izquierdo" : "Hacer principal - eje izquierdo"} onClick={() => selectPrimaryMetric(key)}><i className="metric-radio" aria-hidden="true"/></button><button type="button" className="metric-card-toggle" aria-pressed={primary || comparison} aria-label={(comparison ? "Quitar comparaci\u00f3n de " : "Comparar ") + label} onClick={() => toggleComparisonMetric(key)}><Icon size={18}/><span>{label}</span><strong>{latestReading(key)?.toFixed(2) ?? '\u2014'} <small>{unit}</small></strong></button></div>})}</div>
+            <div className="interactive-metrics">
+              {metricOptions.map(({ key, label, unit, Icon }) => {
+                const primary = activeMetric === key
+                const comparison = Boolean(secondaryMetric && secondaryMetric.key === key)
+                const cardClass = primary ? 'metric-primary' : comparison ? 'metric-comparison' : ''
+                return <div key={key} className={`interactive-metric ${cardClass}`}>
+                  <button
+                    type="button"
+                    className="metric-card-toggle"
+                    aria-label={primary ? `Métrica principal: ${label}` : `Usar ${label} como métrica principal`}
+                    aria-pressed={primary}
+                    onClick={() => selectPrimaryMetric(key)}
+                  >
+                    <Icon size={20} aria-hidden="true"/>
+                    <span>{label}</span>
+                    <strong>{latestReading(key)?.toFixed(2) ?? '—'} <small>{unit}</small></strong>
+                  </button>
+                  <button
+                    type="button"
+                    className={`metric-compare-toggle ${comparison ? 'active' : ''}`}
+                    aria-label={`${comparison ? 'Quitar' : 'Añadir'} comparación de ${label}`}
+                    aria-pressed={comparison}
+                    title={`${comparison ? 'Quitar' : 'Comparar'} ${label}`}
+                    onClick={() => toggleComparisonMetric(key)}
+                  >
+                    {comparison ? <Check size={15} aria-hidden="true"/> : <Plus size={15} aria-hidden="true"/>}
+                  </button>
+                </div>
+              })}
+            </div>
             <div className="history-controls"><label className="history-period">Periodo<select value={historyDays} onChange={(event) => {setHistoryDays(Number(event.target.value));setHistoryOffset(0)}}><option value={1}>Últimas 24 horas</option><option value={7}>Últimos 7 días</option><option value={30}>Últimos 30 días</option></select></label><span className="history-date-range">{historyRangeLabel}</span><div className="history-arrows"><button aria-label="Periodo anterior" onClick={() => setHistoryOffset((offset) => offset + historyDays)}><ChevronLeft size={15}/></button><button aria-label="Periodo siguiente" disabled={historyOffset === 0} onClick={() => setHistoryOffset((offset) => Math.max(0, offset - historyDays))}><ChevronRight size={15}/></button></div></div>
             <div className="history-chart">
               <ResponsiveContainer width="100%" height="100%">

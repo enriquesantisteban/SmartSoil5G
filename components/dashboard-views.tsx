@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, TouchEvent as ReactTouchEvent } from 'react'
 import useSWR from 'swr'
 import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
-import { AlertTriangle, Check, CheckCircle2, ChevronDown, Clock3, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Download, Droplets, ExternalLink, MapPin, Moon, Printer, Radio, RefreshCw, Sun, Thermometer, Wind, X, Zap } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock3, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Download, Droplets, ExternalLink, MapPin, Moon, Printer, Radio, RefreshCw, Sun, Thermometer, Wind, X, Zap } from 'lucide-react'
 import type { AiForecastResult } from '@/lib/ai-forecast'
 import { formatCompactDisplayDate, formatDisplayDate } from '@/lib/date-format'
 import { useNarrowViewport } from '@/lib/use-narrow-viewport'
@@ -13,6 +13,18 @@ import { getCropMoistureThreshold, resolveProbeCoordinates, type DenodlMeasureme
 type ProbeSnapshot = { probe: HydroBallProbe; snapshot: DenodlSnapshot }
 type MetricAggregate = { average: number; min: number; max: number; count: number } | null
 type HourlyWeather = NonNullable<WeatherForecast['hourly']>[number]
+type TurnSimulationResult = {
+  dayLabel: string
+  area: number | null
+  flow: number | null
+  recommendedMm: number | null
+  appliedMm: number
+  volumeLitres: number | null
+  durationMinutes: number | null
+  usesReference: boolean
+  rainOmitted: boolean
+  error?: string
+}
 
 const HOURLY_ICON_SLOTS = Array.from({ length: 12 }, (_, index) => index * 2)
 
@@ -145,9 +157,16 @@ export function IrrigationPlanView({ probe, snapshot, forecast, agronomy, recomm
   agronomy?: AiForecastResult
   recommendations: Array<{ title: string; text: string; tag: string }>
 }) {
-  const [area, setArea] = useState(1000)
-  const [flow, setFlow] = useState(20)
+  const [areaInput, setAreaInput] = useState('1000')
+  const [flowInput, setFlowInput] = useState('20')
   const [completed, setCompleted] = useState<string[]>([])
+  const [expandedScheduleDay, setExpandedScheduleDay] = useState<number | null>(null)
+  const [simulatorDayIndex, setSimulatorDayIndex] = useState(0)
+  const [simulationResult, setSimulationResult] = useState<TurnSimulationResult | null>(null)
+  const area = Number(areaInput)
+  const flow = Number(flowInput)
+  const validArea = Number.isFinite(area) && area > 0
+  const validFlow = Number.isFinite(flow) && flow > 0
   const moisture = valueOf(snapshot, 'humedad_volumetrica')
   const tension = valueOf(snapshot, 'tension_hidrica')
   const days = forecast.stale ? [] : forecast.detailedDays ?? []
@@ -156,6 +175,20 @@ export function IrrigationPlanView({ probe, snapshot, forecast, agronomy, recomm
   const targetMoisture = agronomy?.threshold ?? (crop.includes('tomate') ? 22 : crop.includes('cerezo') ? 18 : 20)
   const projectionDays = agronomy?.projection.filter((point) => point.kind === 'forecast' && point.label !== 'Ahora') ?? []
   const drySoil = agronomy ? agronomy.recommendation.waterLitresPerM2 > 0 : (moisture !== undefined && moisture < targetMoisture) || (tension !== undefined && tension >= 50)
+  const scheduleStatusClass = (status: string) => status === 'Necesario hoy'
+    ? 'schedule-now'
+    : status === 'Omitido por lluvia'
+      ? 'schedule-rain'
+      : status === 'Monitorizar'
+        ? 'schedule-watch'
+        : status === 'Previsión incompleta'
+          ? 'schedule-incomplete'
+          : 'schedule-planned'
+  const toggleScheduleDay = (index: number) => {
+    setCompleted((current) => current.includes(String(index))
+      ? current.filter((entry) => entry !== String(index))
+      : [...current, String(index)])
+  }
   const schedule = days.map((day, index) => {
     const projectedMoisture = projectionDays[index]?.projected
     const forecastRisk = projectedMoisture !== null && projectedMoisture !== undefined && projectedMoisture <= targetMoisture + 2
@@ -168,10 +201,51 @@ export function IrrigationPlanView({ probe, snapshot, forecast, agronomy, recomm
       ? agronomy.recommendation.waterLitresPerM2
       : forecastRisk && estimatedDemand !== null ? Math.max(estimatedDemand, (targetMoisture + 5 - (projectedMoisture ?? targetMoisture)) * 3)
       : forecastRisk || drySoil ? estimatedDemand : estimatedDemand === null ? null : 0
-    const volume = waterMm === null ? null : Math.round(waterMm * area)
+    const volume = waterMm === null || !validArea ? null : Math.round(waterMm * area)
     const status = index === 0 && drySoil ? 'Necesario hoy' : day.rain !== null && day.rain >= 4 ? 'Omitido por lluvia' : waterMm === null ? 'Previsión incompleta' : waterMm > 0 ? 'Programado' : 'Monitorizar'
-    return { ...day, index, waterMm, volume, duration: flow > 0 && volume !== null ? Math.ceil(volume / flow) : null, status, projectedMoisture }
+    return { ...day, index, waterMm, volume, duration: validFlow && volume !== null ? Math.ceil(volume / flow) : null, status, projectedMoisture }
   })
+  const simulatorDay = schedule.find((day) => day.index === simulatorDayIndex) ?? schedule[0]
+  const simulateTurn = () => {
+    const surface = Number(areaInput)
+    const flowRate = Number(flowInput)
+    const validSurface = Number.isFinite(surface) && surface > 0
+    const validFlowRate = Number.isFinite(flowRate) && flowRate > 0
+    const rainOmitted = simulatorDay?.status === 'Omitido por lluvia'
+    const recommendedMm = rainOmitted ? 0 : simulatorDay?.waterMm ?? null
+    const usesReference = recommendedMm === null || recommendedMm <= 0
+    const appliedMm = usesReference ? 1 : recommendedMm
+    const dayLabel = simulatorDay ? `${simulatorDay.day} · ${formatDisplayDate(simulatorDay.date)}` : 'Sin previsión disponible'
+
+    if (!validSurface || !validFlowRate) {
+      setSimulationResult({
+        dayLabel,
+        area: validSurface ? surface : null,
+        flow: validFlowRate ? flowRate : null,
+        recommendedMm,
+        appliedMm,
+        volumeLitres: null,
+        durationMinutes: null,
+        usesReference,
+        rainOmitted,
+        error: 'Introduce una superficie y un caudal mayores que 0 para calcular el turno.',
+      })
+      return
+    }
+
+    const volumeLitres = Math.round(appliedMm * surface)
+    setSimulationResult({
+      dayLabel,
+      area: surface,
+      flow: flowRate,
+      recommendedMm,
+      appliedMm,
+      volumeLitres,
+      durationMinutes: volumeLitres / flowRate,
+      usesReference,
+      rainOmitted,
+    })
+  }
   const nextThreeDays = forecast.stale ? [] : forecast.days.slice(0, 3)
   const forecastRain = nextThreeDays.length === 3 && nextThreeDays.every((day) => day.rain !== null)
     ? nextThreeDays.reduce((sum, day) => sum + (day.rain ?? 0), 0)
@@ -179,9 +253,89 @@ export function IrrigationPlanView({ probe, snapshot, forecast, agronomy, recomm
   return <section className="view-stack" id="riego-view">
     <div className="view-title"><div><div className="section-kicker">DECISIÓN AGRONÓMICA</div><h2>Plan de riego · {displayParcel(probe)}</h2><p>{probe.farm} · {probe.crop} · Balance conjunto de histórico del suelo, ET₀ y lluvia prevista.</p></div><span className="data-pill">{forecast.stale ? 'Previsión desactualizada' : snapshot?.source === 'denodl' ? 'DENODL + Open-Meteo' : 'Revisar lectura de suelo'}</span></div>
     {forecast.stale && <p className="weather-data-warning" role="status">La previsión meteorológica está desactualizada; no se utiliza para generar turnos de riego.</p>}
-    <div className="irrigation-summary-grid"><article className="view-card irrigation-summary"><span className="view-icon"><Droplets size={18}/></span><small>Humedad actual</small><strong>{moisture === undefined ? '—' : `${moisture.toFixed(1)}%`}</strong><p>{moisture === undefined ? 'Sin lectura DENODL reciente' : `Umbral ${targetMoisture}% · tensión ${tension?.toFixed(1) ?? '—'} kPa`}</p></article><article className="view-card irrigation-summary"><span className="view-icon blue"><CloudRain size={18}/></span><small>Precipitación prevista · 3 días</small><strong>{!forecast.stale && forecast.source === 'open-meteo' && forecastRain !== null ? `${forecastRain.toFixed(1)} mm` : '—'}</strong><p>{forecast.stale ? 'Últimos datos conservados, desactualizados.' : forecast.source === 'open-meteo' ? `Reposición calibrada con ${agronomy?.training.moistureReadings ?? 0} lecturas de humedad.` : 'Previsión Open-Meteo no disponible.'}</p></article><article className="view-card irrigation-summary"><span className="view-icon amber"><Zap size={18}/></span><small>Volumen recomendado hoy</small><strong>{schedule[0]?.volume == null ? '—' : `${schedule[0].volume.toLocaleString('es-ES')} L`}</strong><p>{schedule[0]?.waterMm == null ? 'Estimación no disponible con los datos meteorológicos actuales.' : `${schedule[0].waterMm.toFixed(1)} L/m² · Superficie: ${area.toLocaleString('es-ES')} m².`}</p></article></div>
-    <article className="view-card simulator-card"><div><div className="section-kicker">SIMULADOR DE TURNO</div><h3>Ajusta superficie y caudal</h3><p>Estimación: 1 mm neto equivale a 1 litro por m²; el caudal es el total del sector.</p></div><label>Superficie (m²)<input type="number" min="1" value={area} onChange={(event) => setArea(Math.max(1, Number(event.target.value) || 1))}/></label><label>Caudal (L/min)<input type="number" min="1" value={flow} onChange={(event) => setFlow(Math.max(1, Number(event.target.value) || 1))}/></label></article>
-    <article className="view-card table-card"><div className="panel-heading"><div><div className="section-kicker">PRÓXIMOS 7 DÍAS</div><h3>Calendario semanal de turnos</h3><p>El balance usa el descenso observado, la respuesta histórica a lluvia, ET₀, temperatura y viento.</p></div></div>{schedule.length ? <div className="responsive-table"><table><thead><tr><th>Día</th><th>Plan</th><th>Humedad prevista</th><th>Precipitación / ET₀</th><th>Reposición</th><th>Duración</th><th>Volumen</th><th>Simulación</th></tr></thead><tbody>{schedule.map((day) => { const done = completed.includes(String(day.index)); const rainOmitted = day.status === 'Omitido por lluvia'; return <tr key={`${day.day}-${day.index}`}><td>{day.day} · {formatDisplayDate(day.date)}</td><td><span className={`schedule-status ${day.status === 'Necesario hoy' ? 'schedule-now' : rainOmitted ? 'schedule-rain' : day.status === 'Monitorizar' ? 'schedule-watch' : day.status === 'Previsión incompleta' ? 'schedule-incomplete' : 'schedule-planned'}`}>{done ? 'Ejecutado' : day.status}</span></td><td>{day.projectedMoisture == null ? '—' : `${day.projectedMoisture.toFixed(1)}%`}</td><td>{day.rain === null ? 'Sin datos' : `${day.rain.toFixed(1)} mm`} / {day.evapotranspiration?.toFixed(1) ?? '—'} mm</td><td>{day.waterMm === null || rainOmitted ? '—' : `${day.waterMm.toFixed(1)} mm`}</td><td>{day.duration === null || rainOmitted || day.status === 'Monitorizar' ? '—' : `${day.duration} min`}</td><td>{day.volume === null || rainOmitted || day.status === 'Monitorizar' ? '—' : `${day.volume.toLocaleString('es-ES')} L`}</td><td><button className="small-action" onClick={() => setCompleted((current) => done ? current.filter((entry) => entry !== String(day.index)) : [...current, String(day.index)])}><Check size={13}/>{done ? 'Deshacer' : 'Marcar hecho'}</button></td></tr> })}</tbody></table></div> : <div className="empty-state">No hay previsión meteorológica para generar un calendario de turnos.</div>}</article>
+    <div className="irrigation-summary-grid"><article className="view-card irrigation-summary"><span className="view-icon"><Droplets size={18}/></span><small>Humedad actual</small><strong>{moisture === undefined ? '—' : `${moisture.toFixed(1)}%`}</strong><p>{moisture === undefined ? 'Sin lectura DENODL reciente' : `Umbral ${targetMoisture}% · tensión ${tension?.toFixed(1) ?? '—'} kPa`}</p></article><article className="view-card irrigation-summary"><span className="view-icon blue"><CloudRain size={18}/></span><small>Precipitación prevista · 3 días</small><strong>{!forecast.stale && forecast.source === 'open-meteo' && forecastRain !== null ? `${forecastRain.toFixed(1)} mm` : '—'}</strong><p>{forecast.stale ? 'Últimos datos conservados, desactualizados.' : forecast.source === 'open-meteo' ? `Reposición calibrada con ${agronomy?.training.moistureReadings ?? 0} lecturas de humedad.` : 'Previsión Open-Meteo no disponible.'}</p></article><article className="view-card irrigation-summary"><span className="view-icon amber"><Zap size={18}/></span><small>Volumen recomendado hoy</small><strong>{schedule[0]?.volume == null ? '—' : `${schedule[0].volume.toLocaleString('es-ES')} L`}</strong><p>{schedule[0]?.waterMm == null ? 'Estimación no disponible con los datos meteorológicos actuales.' : `${schedule[0].waterMm.toFixed(1)} L/m² · Superficie: ${validArea ? area.toLocaleString('es-ES') : '—'} m².`}</p></article></div>
+    <article className="view-card simulator-card">
+      <div className="simulator-heading">
+        <div className="section-kicker">SIMULADOR DE TURNO</div>
+        <h3>Ajusta superficie y caudal</h3>
+        <p>1 mm neto equivale a 1 litro por m²; el caudal es el total del sector.</p>
+      </div>
+      <label>Día a simular
+        <select value={simulatorDay?.index ?? ''} disabled={!schedule.length} onChange={(event) => { setSimulatorDayIndex(Number(event.target.value)); setSimulationResult(null) }}>
+          {schedule.map((day) => <option key={day.date} value={day.index}>{day.day} · {formatDisplayDate(day.date)}</option>)}
+        </select>
+      </label>
+      <label>Superficie (m²)
+        <input type="number" min="0.01" step="any" value={areaInput} onChange={(event) => { setAreaInput(event.target.value); setSimulationResult(null) }}/>
+      </label>
+      <label>Caudal (L/min)
+        <input type="number" min="0.01" step="any" value={flowInput} onChange={(event) => { setFlowInput(event.target.value); setSimulationResult(null) }}/>
+      </label>
+      <button type="button" className="small-action simulator-run" onClick={simulateTurn}>
+        {simulationResult ? 'Actualizar simulación' : 'Simular turno'}
+      </button>
+      {simulationResult && <div className="simulator-results" role="status" aria-live="polite">
+        <div className="simulator-results-heading">
+          <strong>{simulationResult.dayLabel}</strong>
+          <span>{simulationResult.error
+            ? 'No se pudo completar la simulación.'
+            : simulationResult.usesReference
+            ? simulationResult.rainOmitted
+              ? 'El plan omite el riego por lluvia; se calcula una dosis de referencia de 1 mm.'
+              : simulationResult.recommendedMm === null
+                ? 'No hay dosis recomendada disponible; se calcula una dosis de referencia de 1 mm.'
+                : 'La recomendación del día es 0 mm (0 L); se calcula una dosis de referencia de 1 mm.'
+            : 'Cálculo basado en la lámina recomendada para el día seleccionado.'}</span>
+        </div>
+        {simulationResult.error
+          ? <p className="simulator-error" role="alert">{simulationResult.error}</p>
+          : <div className="simulator-result-grid">
+              <div><small>Recomendación</small><strong>{simulationResult.recommendedMm === null ? 'Sin datos' : `${simulationResult.recommendedMm.toFixed(1)} mm`}</strong></div>
+              <div><small>{simulationResult.usesReference ? 'Lámina de referencia' : 'Lámina simulada'}</small><strong>{simulationResult.appliedMm.toFixed(1)} mm</strong></div>
+              <div><small>Volumen total estimado</small><strong>{simulationResult.volumeLitres?.toLocaleString('es-ES') ?? '—'} L</strong></div>
+              <div><small>Duración estimada</small><strong>{simulationResult.durationMinutes === null ? '—' : `${simulationResult.durationMinutes.toLocaleString('es-ES', { maximumFractionDigits: 1 })} min · ${(simulationResult.durationMinutes / 60).toLocaleString('es-ES', { maximumFractionDigits: 2 })} h`}</strong></div>
+            </div>}
+      </div>}
+    </article>
+    <article className="view-card table-card schedule-calendar">
+      <div className="panel-heading"><div><div className="section-kicker">PRÓXIMOS 7 DÍAS</div><h3>Calendario semanal de turnos</h3><p>El balance usa el descenso observado, la respuesta histórica a lluvia, ET₀, temperatura y viento.</p></div></div>
+      {schedule.length ? <div className="schedule-day-list">
+          {schedule.map((day) => {
+            const done = completed.includes(String(day.index))
+            const rainOmitted = day.status === 'Omitido por lluvia'
+            const expanded = expandedScheduleDay === day.index
+            const detailsId = `schedule-day-${day.date}`
+            return <article className={`schedule-day-accordion ${expanded ? 'is-expanded' : ''}`} key={day.date}>
+              <button
+                type="button"
+                className="schedule-day-toggle"
+                aria-expanded={expanded}
+                aria-controls={detailsId}
+                onClick={() => setExpandedScheduleDay((current) => current === day.index ? null : day.index)}
+              >
+                <span className="schedule-day-label">
+                  <strong>{day.day} · {formatDisplayDate(day.date)}</strong>
+                  <small>ET₀ {day.evapotranspiration?.toFixed(1) ?? '—'} mm · Lluvia {day.rain?.toFixed(1) ?? '—'} mm</small>
+                </span>
+                <span className={`schedule-status ${scheduleStatusClass(day.status)}`}>{done ? 'Ejecutado' : day.status}</span>
+                <ChevronDown className="schedule-day-chevron" size={17} aria-hidden="true"/>
+              </button>
+              <div id={detailsId} className={`schedule-day-details ${expanded ? 'is-expanded' : ''}`} aria-hidden={!expanded}>
+                <div className="schedule-day-details-content">
+                  <dl>
+                    <div><dt>Humedad prevista</dt><dd>{day.projectedMoisture == null ? '—' : `${day.projectedMoisture.toFixed(1)}%`}</dd></div>
+                    <div><dt>Lluvia / ET₀</dt><dd>{day.rain === null ? 'Sin datos' : `${day.rain.toFixed(1)} mm`} / {day.evapotranspiration?.toFixed(1) ?? '—'} mm</dd></div>
+                    <div><dt>Reposición</dt><dd>{day.waterMm === null || rainOmitted ? '—' : `${day.waterMm.toFixed(1)} mm`}</dd></div>
+                    <div><dt>Duración</dt><dd>{day.duration === null || rainOmitted || day.status === 'Monitorizar' ? '—' : `${day.duration} min`}</dd></div>
+                    <div><dt>Volumen</dt><dd>{day.volume === null || rainOmitted || day.status === 'Monitorizar' ? '—' : `${day.volume.toLocaleString('es-ES')} L`}</dd></div>
+                  </dl>
+                  <button type="button" className="small-action" tabIndex={expanded ? 0 : -1} onClick={() => toggleScheduleDay(day.index)}><Check size={14}/>{done ? 'Deshacer' : 'Marcar como hecho'}</button>
+                </div>
+              </div>
+            </article>
+          })}
+        </div> : <div className="empty-state">No hay previsión meteorológica para generar un calendario de turnos.</div>}
+    </article>
     <article className="view-card advice-list-card"><div className="section-kicker">POR QUÉ SE RECOMIENDA</div>{agronomy && <div className="advice-line"><strong>Balance histórico del suelo<small>{agronomy.training.moistureReadings.toLocaleString('es-ES')} lecturas · {agronomy.training.detectedIrrigationEvents} recuperaciones bruscas detectadas</small></strong><p>El modelo ha calibrado una respuesta aproximada de {agronomy.training.rainResponsePerMm.toFixed(2)} puntos VWC/mm de lluvia y una sensibilidad de {agronomy.training.et0Sensitivity.toFixed(2)} puntos VWC/mm ET₀, usando {agronomy.training.weatherDays.toLocaleString('es-ES')} días con datos meteorológicos históricos asociados.</p></div>}{recommendations.slice(0, 2).map((item) => <div className="advice-line" key={item.title}><strong>{item.title}<small>{item.tag}</small></strong><p>{item.text}</p></div>)}</article>
     {moisture === undefined && <p className="view-note">El turno es una referencia meteorológica. Comprueba el sensor antes de ejecutar riegos: no hay lectura reciente de humedad.</p>}
   </section>
@@ -397,8 +551,19 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
     </article>
 
     {initialHours.length > 0 && <article className="apple-hour-strip-card">
-      <div className="panel-heading"><div><div className="section-kicker">HOY · POR HORAS</div><h3>Previsión inmediata</h3></div></div>
-      <div className="apple-hour-strip" ref={hourlyStripRef}>
+      <div className="panel-heading">
+        <div><div className="section-kicker">HOY · POR HORAS</div><h3>Previsión inmediata</h3></div>
+        <div className="apple-hour-strip-controls" aria-label="Desplazar previsión horaria">
+          <button type="button" aria-label="Horas anteriores" onClick={() => hourlyStripRef.current?.scrollBy({ left: -280, behavior: 'smooth' })}><ChevronLeft size={16}/></button>
+          <button type="button" aria-label="Horas siguientes" onClick={() => hourlyStripRef.current?.scrollBy({ left: 280, behavior: 'smooth' })}><ChevronRight size={16}/></button>
+        </div>
+      </div>
+      <div className="apple-hour-strip" ref={hourlyStripRef} onWheel={(event) => {
+        if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+          event.preventDefault()
+          event.currentTarget.scrollLeft += event.deltaY
+        }
+      }}>
         {initialHours.map((hour, index) => {
           const date = hour.time.slice(0, 10)
           const dayHours = allHours.filter((item) => item.time.slice(0, 10) === date)
@@ -1176,7 +1341,7 @@ export function AiForecastView({ result, loading, error }: { result?: AiForecast
     !isNarrowViewport || horizon === 3 || index % 2 === 0 || index === dayMarkers.length - 1,
   )
   return <section className={`view-card ai-forecast-card${insightsOpen ? ' ai-insights-open' : ''}`}><div className="ai-header"><div><div className="section-kicker">PREDICCIÓN IA / ASISTENTE AGRONÓMICO</div><h2>Proyección de humedad · {result.crop}</h2><p>{result.historySufficient ? `Tendencia reciente calibrada con ${result.training.moistureReadings.toLocaleString('es-ES')} lecturas; ${result.training.weatherDays.toLocaleString('es-ES')} días con clima histórico asociado.` : result.measuredMoisture === null ? 'Todav\u00eda no han llegado lecturas de humedad de esta parcela. Revisa la conexi\u00f3n y la bater\u00eda de la sonda.' : `Hay ${result.training.distinctSoilDays} d\u00edas con lecturas; hacen falta al menos 3 para calcular una tendencia fiable. La proyecci\u00f3n combina la u\u00faltima lectura con la previsi\u00f3n meteorol\u00f3gica y es orientativa.`}</p></div><div className="ai-controls"><div className="horizon-toggle"><button className={horizon === 3 ? 'selected' : ''} onClick={() => setHorizon(3)}>72 h</button><button className={horizon === 7 ? 'selected' : ''} onClick={() => setHorizon(7)}>7 días</button></div><span className="ai-badge">{result.source === 'model' ? 'Balance calibrado' : 'Modelo de respaldo'}</span></div></div>
-    {result.projection.length ? <div className="ai-chart"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={projection} margin={{ top: 14, right: 18, bottom: 28, left: 20 }}><defs><linearGradient id="aiHistoryFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#397f98" stopOpacity={0.16}/><stop offset="100%" stopColor="#397f98" stopOpacity={0.015}/></linearGradient><linearGradient id="aiConfidenceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#90bfd0" stopOpacity={0.20}/><stop offset="100%" stopColor="#90bfd0" stopOpacity={0.06}/></linearGradient></defs><CartesianGrid vertical={false} stroke="#edf0ec" strokeDasharray="3 5"/><XAxis type="number" dataKey="x" domain={['dataMin','dataMax']} ticks={visibleDayMarkers.map((point) => point.x)} interval={0} tickFormatter={formatProjectionTime} tick={{ fill: '#718076', fontSize: isNarrowViewport ? 8 : 9 }} axisLine={false} tickLine={false} minTickGap={isNarrowViewport ? 18 : 12} padding={isNarrowViewport ? { left: 10, right: 12 } : undefined} label={{ value: 'Fecha', position: 'insideBottom', offset: -2, fill: '#718076', fontSize: 9 }}/><YAxis yAxisId="soil" domain={[(min: number) => Math.max(0, Math.floor(Math.min(min, wilting) - 3)), (max: number) => Math.min(75, Math.ceil(Math.max(max, fieldCapacity) + 4))]} tick={{ fill: '#718076', fontSize: 10 }} axisLine={false} tickLine={false} unit="%" width={58} label={{ value: 'Humedad del suelo (% VWC)', angle: -90, position: 'insideLeft', fill: '#718076', fontSize: 9 }}/><Tooltip content={({ active, payload, label }) => { if (!active || !payload?.length) return null; const point = payload[0]?.payload as (typeof projection)[number] | undefined; if (!point) return null; return <div className="ai-chart-tooltip"><strong>{formatDisplayDate(Number(label), { weekday: 'long' })}</strong>{point.historical != null && <span>Humedad medida <b>{point.historical.toFixed(1)}% VWC</b></span>}{point.projected != null && <span>Humedad proyectada <b>{point.projected.toFixed(1)}% VWC</b></span>}{point.lower != null && point.upper != null && <span>Confianza <b>{point.lower.toFixed(1)}–{point.upper.toFixed(1)}% VWC</b></span>}{point.rain != null && <span>Lluvia prevista <b>{point.rain.toFixed(1)} mm</b></span>}{point.temperatureMax != null && <span>Temperatura <b>{point.temperatureMin?.toFixed(0) ?? '—'}–{point.temperatureMax.toFixed(0)} °C</b></span>}{point.humidity != null && <span>Humedad aire <b>{point.humidity.toFixed(0)}%</b></span>}{point.et0 != null && <span>ET₀ <b>{point.et0.toFixed(1)} mm</b></span>}{point.windMax != null && <span>Viento máx. <b>{point.windMax.toFixed(0)} km/h</b></span>}</div> }}/>{dayMarkers.slice(0, horizon).map((point) => <ReferenceLine key={point.x} x={point.x} stroke="#dce5df" strokeDasharray="3 4"/>)}<ReferenceArea yAxisId="soil" y1={recharge} y2={fieldCapacity} fill="#90bfd0" fillOpacity={0.12} strokeOpacity={0} label={{ value: 'Zona objetivo', fill: '#557f8b', fontSize: 9, position: 'insideTopLeft' }}/><ReferenceLine yAxisId="soil" y={result.threshold} stroke="#b07a55" strokeDasharray="5 4" label={{ value: `Umbral ${result.threshold}%`, position: 'insideTopRight', fill: '#8e6549', fontSize: 9 }}/><Area yAxisId="soil" dataKey="confidenceBase" stackId="confidence" name="Base de confianza" type="monotone" stroke="none" fill="transparent" connectNulls legendType="none"/><Area yAxisId="soil" dataKey="confidenceSpan" stackId="confidence" name="Banda de confianza" type="monotone" stroke="none" fill="url(#aiConfidenceFill)" connectNulls legendType="none"/><Area yAxisId="soil" dataKey="historical" name="Humedad medida" type="monotone" stroke="#397f98" strokeWidth={2.6} fill="url(#aiHistoryFill)" dot={false} activeDot={{ r: 4 }}/><Line yAxisId="soil" dataKey="projected" name="Humedad proyectada" type="monotone" stroke="#397f98" strokeWidth={2.6} strokeDasharray="6 4" dot={false} activeDot={{ r:5 }} connectNulls/></ComposedChart></ResponsiveContainer></div> : <div className="empty-state">{result.measuredMoisture === null ? 'Sin lectura de humedad disponible. Cuando llegue una medida, aparecer\u00e1n aqu\u00ed el hist\u00f3rico y la proyecci\u00f3n.' : 'A\u00fan no hay puntos suficientes para dibujar la curva; se muestra la \u00faltima lectura disponible.'}</div>}
+    {result.projection.length ? <div className="ai-chart"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={projection} margin={{ top: 14, right: 18, bottom: 28, left: 20 }}><defs><linearGradient id="aiHistoryFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#397f98" stopOpacity={0.16}/><stop offset="100%" stopColor="#397f98" stopOpacity={0.015}/></linearGradient><linearGradient id="aiConfidenceFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#90bfd0" stopOpacity={0.20}/><stop offset="100%" stopColor="#90bfd0" stopOpacity={0.06}/></linearGradient></defs><CartesianGrid vertical={false} stroke="#edf0ec" strokeDasharray="3 5"/><XAxis type="number" dataKey="x" domain={['dataMin','dataMax']} ticks={visibleDayMarkers.map((point) => point.x)} interval={0} tickFormatter={formatProjectionTime} tick={{ fill: '#718076', fontSize: isNarrowViewport ? 8 : 9 }} axisLine={false} tickLine={false} minTickGap={isNarrowViewport ? 18 : 12} padding={isNarrowViewport ? { left: 10, right: 12 } : undefined} label={{ value: 'Fecha', position: 'insideBottom', offset: -2, fill: '#718076', fontSize: 9 }}/><YAxis yAxisId="soil" domain={[(min: number) => Math.max(0, Math.floor(Math.min(min, wilting) - 3)), (max: number) => Math.min(75, Math.ceil(Math.max(max, fieldCapacity) + 4))]} tick={{ fill: '#718076', fontSize: 10 }} axisLine={false} tickLine={false} unit="%" width={58} label={{ value: 'Humedad del suelo (% VWC)', angle: -90, position: 'insideLeft', fill: '#718076', fontSize: 9 }}/><Tooltip content={({ active, payload, label }) => { if (!active || !payload?.length) return null; const point = payload[0]?.payload as (typeof projection)[number] | undefined; if (!point) return null; return <div className="ai-chart-tooltip"><strong>{formatDisplayDate(Number(label), { weekday: 'long' })}</strong>{point.historical != null && <span>Humedad medida <b>{point.historical.toFixed(1)}% VWC</b></span>}{point.projected != null && <span>Humedad proyectada <b>{point.projected.toFixed(1)}% VWC</b></span>}{point.lower != null && point.upper != null && <span>Confianza <b>{point.lower.toFixed(1)}–{point.upper.toFixed(1)}% VWC</b></span>}{point.rain != null && <span>Lluvia prevista <b>{point.rain.toFixed(1)} mm</b></span>}{point.temperatureMax != null && <span>Temperatura <b>{point.temperatureMin?.toFixed(0) ?? '—'}–{point.temperatureMax.toFixed(0)} °C</b></span>}{point.humidity != null && <span>Humedad aire <b>{point.humidity.toFixed(0)}%</b></span>}{point.et0 != null && <span>ET₀ <b>{point.et0.toFixed(1)} mm</b></span>}{point.windMax != null && <span>Viento máx. <b>{point.windMax.toFixed(0)} km/h</b></span>}</div> }}/>{dayMarkers.slice(0, horizon).map((point) => <ReferenceLine key={point.x} x={point.x} stroke="#dce5df" strokeDasharray="3 4"/>)}<ReferenceArea yAxisId="soil" y1={recharge} y2={fieldCapacity} fill="#90bfd0" fillOpacity={0.12} strokeOpacity={0} label={{ value: 'Zona objetivo', fill: '#557f8b', fontSize: 9, position: 'insideTopLeft' }}/><ReferenceLine yAxisId="soil" y={result.threshold} stroke="#b07a55" strokeDasharray="5 4" label={{ value: `Umbral ${result.threshold}%`, position: 'insideTopRight', fill: '#8e6549', fontSize: 9 }}/><Area yAxisId="soil" dataKey="confidenceBase" stackId="confidence" name="Base de confianza" type="monotone" stroke="none" fill="transparent" connectNulls legendType="none" dot={false} activeDot={false}/><Area yAxisId="soil" dataKey="confidenceSpan" stackId="confidence" name="Banda de confianza" type="monotone" stroke="none" fill="url(#aiConfidenceFill)" connectNulls legendType="none" dot={false} activeDot={false}/><Area yAxisId="soil" dataKey="historical" name="Humedad medida" type="monotone" stroke="#397f98" strokeWidth={2.6} fill="url(#aiHistoryFill)" dot={false} activeDot={{ r: 4 }}/><Line yAxisId="soil" dataKey="projected" name="Humedad proyectada" type="monotone" stroke="#397f98" strokeWidth={2.6} strokeDasharray="6 4" dot={false} activeDot={{ r:5 }} connectNulls/></ComposedChart></ResponsiveContainer></div> : <div className="empty-state">{result.measuredMoisture === null ? 'Sin lectura de humedad disponible. Cuando llegue una medida, aparecer\u00e1n aqu\u00ed el hist\u00f3rico y la proyecci\u00f3n.' : 'A\u00fan no hay puntos suficientes para dibujar la curva; se muestra la \u00faltima lectura disponible.'}</div>}
     <button className="ai-insights-toggle" type="button" aria-expanded={insightsOpen} aria-controls="ai-insights" onClick={() => setInsightsOpen((open) => !open)}>
       <span>{insightsOpen ? 'Ocultar alertas y acción sugerida' : 'Ver alertas y acción sugerida'}</span>
       <ChevronDown size={16} aria-hidden="true"/>
