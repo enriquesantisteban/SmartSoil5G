@@ -274,6 +274,9 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
   const modeMinimum = modeTemperatures.length ? Math.min(...modeTemperatures) : null
   const modeMaximum = modeTemperatures.length ? Math.max(...modeTemperatures) : null
   const scrubbedHour = scrubIndex !== null ? hours[scrubIndex] : null
+  const currentTime = forecast.current?.time
+  const currentHour = currentTime ? Number(currentTime.slice(11, 13)) : null
+  const nowSlot = currentHour === null || Number.isNaN(currentHour) ? null : Math.floor(currentHour / 2) * 2
 
   const scrubChart = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!hours.length) return
@@ -305,9 +308,34 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
   const chartArea = chartPoints.length
     ? `${chartLine} L ${chartPoints.at(-1)!.x} ${chartBottom} L ${chartPoints[0].x} ${chartBottom} Z`
     : ''
-  const currentIndex = hours.findIndex((hour) => forecast.current?.time && hour.time <= forecast.current.time)
-  const safeCurrentIndex = currentIndex >= 0 ? currentIndex : 0
+  const currentDay = currentTime?.slice(0, 10)
+  const currentIndex = currentTime && selectedDay?.date === currentDay
+    ? hours.reduce((lastIndex, hour, index) => hour.time.slice(0, 13) <= currentTime.slice(0, 13) ? index : lastIndex, -1)
+    : selectedDay && currentDay && selectedDay.date < currentDay
+      ? hours.length - 1
+      : -1
   const scrubPoint = scrubIndex !== null ? chartPoints[scrubIndex] : null
+  const currentHourDecimal = currentTime && selectedDay?.date === currentDay
+    ? Number(currentTime.slice(11, 13)) + Number(currentTime.slice(14, 16)) / 60
+    : null
+  const currentChartPoint = currentHourDecimal !== null && chartPoints.length && forecast.current?.temperature !== null && forecast.current?.temperature !== undefined
+    ? {
+      x: chartLeft + (Math.min(hours.length - 1, Math.max(0, currentHourDecimal)) / Math.max(1, hours.length - 1)) * (chartRight - chartLeft),
+      y: chartBottom - (Math.max(0, Math.min(24, forecast.current.temperature)) / 24) * (chartBottom - chartTop),
+    }
+    : null
+  const pastPoints = currentIndex >= 0 ? chartPoints.slice(0, currentIndex + 1) : []
+  if (currentChartPoint && currentIndex >= 0) {
+    if (currentChartPoint.x > chartPoints[currentIndex].x) pastPoints.push(currentChartPoint)
+    else pastPoints[pastPoints.length - 1] = currentChartPoint
+  }
+  const futurePoints = currentIndex < 0
+    ? chartPoints
+    : currentChartPoint
+      ? [currentChartPoint, ...chartPoints.slice(currentIndex + 1)]
+      : chartPoints.slice(currentIndex)
+  const pastChartLine = pastPoints.length > 1 ? smoothChartPath(pastPoints) : ''
+  const futureChartLine = futurePoints.length > 1 ? smoothChartPath(futurePoints) : ''
 
   return <section className="view-stack apple-weather-view" id="tiempo-view">
     <header className="apple-weather-header">
@@ -363,7 +391,9 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
             onClick={() => { setSelectedDate(today?.date ?? null); setConditionsOpen(true); setScrubIndex(index) }}
             aria-label={`Abrir Condiciones a las ${String(slot).padStart(2, '0')}:00`}
           >
+            <time>{slot === nowSlot ? 'Ahora' : String(slot).padStart(2, '0')}</time>
             <HourlyWeatherIcon hour={hour} size={18}/>
+            <strong>{hour.temperature == null ? '—' : `${hour.temperature.toFixed(0)}°`}</strong>
           </button>
         })}
       </div>
@@ -507,20 +537,34 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
               return point ? <g key={hourIndex}><line x1={point.x} x2={point.x} y1={chartTop} y2={chartBottom} stroke="rgba(255,255,255,.055)"/><text x={point.x} y="294" fill="#91a5af" fontSize="12" textAnchor="middle">{String(hourIndex).padStart(2, '0')}</text></g> : null
             })}
             {chartArea && <path d={chartArea} fill="url(#appleConditionsFill)"/>}
-            {chartLine && <path d={chartLine} fill="none" stroke="#66b8ea" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>}
-            {chartPoints.slice(0, safeCurrentIndex).map((point, index) => {
-              const next = chartPoints[index + 1]
-              return next ? <line key={index} x1={point.x} x2={next.x} y1={point.y} y2={next.y} stroke="#91a5af" strokeWidth="3" strokeDasharray="5 7"/> : null
-            })}
+            {pastChartLine && <path d={pastChartLine} fill="none" stroke="#91a5af" strokeWidth="3" strokeDasharray="5 7" strokeLinecap="round" strokeLinejoin="round"/>}
+            {futureChartLine && <path d={futureChartLine} fill="none" stroke="#66b8ea" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>}
+            {currentChartPoint && <circle className="apple-chart-now-point" cx={currentChartPoint.x} cy={currentChartPoint.y} r="4"/>}
             {modeMinimum !== null && chartPoints.length > 0 && (() => {
               const index = modeValues.indexOf(modeMinimum)
               const point = chartPoints[Math.max(0, index)]
-              return point ? <g><rect x={point.x - 30} y={Math.max(8, point.y - 44)} width="60" height="24" rx="12" fill="#1b2d39" stroke="rgba(255,255,255,.12)"/><text x={point.x} y={Math.max(24, point.y - 28)} fill="#a9d9ef" fontSize="11" textAnchor="middle">Mín. {modeMinimum.toFixed(0)}°</text></g> : null
+              if (!point) return null
+              const labelX = Math.min(chartRight - 72, Math.max(chartLeft, point.x - 36))
+              const labelY = Math.min(chartBottom - 24, Math.max(chartTop, point.y + 13))
+              return <g className="apple-chart-extreme apple-chart-min" key="temperature-min">
+                <line x1={point.x} y1={point.y + 5} x2={point.x} y2={labelY} />
+                <circle cx={point.x} cy={point.y} r="5" />
+                <rect x={labelX} y={labelY} width="72" height="22" rx="11"/>
+                <text x={labelX + 36} y={labelY + 15} textAnchor="middle">Mín. {modeMinimum.toFixed(0)}°</text>
+              </g>
             })()}
             {modeMaximum !== null && chartPoints.length > 0 && (() => {
               const index = modeValues.indexOf(modeMaximum)
               const point = chartPoints[Math.max(0, index)]
-              return point ? <g><rect x={point.x - 30} y={Math.max(8, point.y - 44)} width="60" height="24" rx="12" fill="#1b2d39" stroke="rgba(255,255,255,.12)"/><text x={point.x} y={Math.max(24, point.y - 28)} fill="#ffd18a" fontSize="11" textAnchor="middle">Máx. {modeMaximum.toFixed(0)}°</text></g> : null
+              if (!point) return null
+              const labelX = Math.min(chartRight - 72, Math.max(chartLeft, point.x - 36))
+              const labelY = Math.min(chartBottom - 24, Math.max(chartTop, point.y - 35))
+              return <g className="apple-chart-extreme apple-chart-max" key="temperature-max">
+                <line x1={point.x} y1={point.y - 5} x2={point.x} y2={labelY + 22} />
+                <circle cx={point.x} cy={point.y} r="5" />
+                <rect x={labelX} y={labelY} width="72" height="22" rx="11"/>
+                <text x={labelX + 36} y={labelY + 15} textAnchor="middle">Máx. {modeMaximum.toFixed(0)}°</text>
+              </g>
             })()}
             {scrubPoint && <g><line x1={scrubPoint.x} x2={scrubPoint.x} y1={chartTop} y2={chartBottom} stroke="#f2f8fb" strokeWidth="2" strokeOpacity=".82"/><circle cx={scrubPoint.x} cy={scrubPoint.y} r="9" fill="#eef7fb" opacity=".16"/><circle cx={scrubPoint.x} cy={scrubPoint.y} r="5" fill="#fff" stroke="#66b8ea" strokeWidth="3"/></g>}
           </svg>
