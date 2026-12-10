@@ -2801,3 +2801,2318 @@ h1,
     height: 300px;
   }
 }
+
+/* Apple Weather inspired presentation for the agricultural forecast view */
+#tiempo-view {
+  gap: 16px;
+  padding: 2px 0 8px;
+}
+
+#tiempo-view .weather-view-header {
+  position: relative;
+  overflow: hidden;
+  min-height: 170px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 88% 18%, rgba(95, 171, 202, 0.16), transparent 28%),
+    radial-gradient(circle at 65% 120%, rgba(106, 128, 194, 0.12), transparent 38%),
+    linear-gradient(135deg, rgba(27, 42, 54, 0.94), rgba(17, 27, 38, 0.96));
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.16);
+  padding: 21px 22px;
+}
+
+#tiempo-view .weather-view-header::after {
+  content: "";
+  position: absolute;
+  right: 7%;
+  bottom: -75px;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(126, 190, 217, 0.12), transparent 68%);
+  pointer-events: none;
+}
+
+.weather-title-copy {
+  min-width: 0;
+  max-width: 760px;
+}
+
+#tiempo-view .weather-view-header h2 {
+  margin: 5px 0 3px;
+  color: #f6f8fa;
+  font-size: clamp(25px, 3vw, 34px);
+  letter-spacing: -1.2px;
+  line-height: 1.1;
+}
+
+.weather-header-description {
+  color: #b4c1c9 !important;
+  font-size: 12px !important;
+}
+
+.weather-location-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 11px;
+  background: rgba(8, 18, 27, 0.28);
+  padding: 8px 11px;
+  color: #8fc8df;
+}
+
+.weather-location-line > div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.weather-location-line strong,
+.weather-location-line span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weather-location-line strong {
+  color: #edf4f7;
+  font-size: 11px;
+}
+
+.weather-location-line span {
+  color: #98aab5;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+#tiempo-view .weather-update-time {
+  color: #96a8b3;
+  font-size: 9px;
+}
+
+#tiempo-view .weather-view-actions {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+#tiempo-view .weather-view-actions .outline-button,
+#tiempo-view .weather-view-actions .data-pill {
+  height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.065);
+  backdrop-filter: blur(18px);
+  color: #dfe8ec;
+}
+
+#tiempo-view .weather-view-actions .weather-external-link {
+  padding: 0 11px;
+  text-decoration: none;
+}
+
+#tiempo-view .weather-view-actions .weather-external-link span {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: 10px;
+}
+
+#tiempo-view .weather-current-grid {
+  grid-template-columns: minmax(300px, 0.95fr) minmax(360px, 1.25fr);
+  gap: 14px;
+}
+
+#tiempo-view .view-card,
+#tiempo-view .weather-selected-day,
+#tiempo-view .weather-hour-card {
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 20px;
+  background: rgba(24, 36, 47, 0.82);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025), 0 16px 36px rgba(0, 0, 0, 0.11);
+  backdrop-filter: blur(18px);
+}
+
+#tiempo-view .current-weather {
+  position: relative;
+  min-height: 245px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 88% 15%, rgba(255, 201, 95, 0.13), transparent 28%),
+    linear-gradient(145deg, rgba(38, 59, 77, 0.88), rgba(20, 34, 48, 0.92));
+  padding: 22px;
+}
+
+#tiempo-view .current-weather-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+#tiempo-view .current-weather-top > div {
+  display: grid;
+  gap: 5px;
+}
+
+#tiempo-view .current-weather-top small {
+  color: #aebdc5;
+  font-size: 10px;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+}
+
+#tiempo-view .current-weather-top span {
+  color: #edf3f6;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#tiempo-view .current-weather-top .weather-condition {
+  width: 58px;
+  height: 58px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.055);
+}
+
+#tiempo-view .current-weather-temperature {
+  display: block;
+  margin: 10px 0 20px;
+  color: #f8fafb;
+  font-size: clamp(72px, 8vw, 92px);
+  font-weight: 560;
+  letter-spacing: -7px;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+
+.current-weather-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.current-weather-metrics > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 3px 6px;
+  min-width: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  padding-right: 7px;
+}
+
+.current-weather-metrics > div:last-child {
+  border-right: 0;
+}
+
+.current-weather-metrics svg {
+  grid-row: 1 / span 2;
+  color: #92bed1;
+}
+
+.current-weather-metrics span {
+  color: #98aab5;
+  font-size: 8px;
+}
+
+.current-weather-metrics strong {
+  overflow: hidden;
+  color: #edf3f6;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#tiempo-view .agronomic-card {
+  padding: 18px 20px;
+}
+
+#tiempo-view .agronomic-card .section-kicker {
+  margin-bottom: 6px;
+  color: #91aab7;
+}
+
+#tiempo-view .indicator-row {
+  min-height: 48px;
+  border-top: 1px solid rgba(255, 255, 255, 0.075);
+  color: #bdc8ce;
+  font-size: 11px;
+}
+
+#tiempo-view .indicator-row:first-of-type {
+  border-top: 0;
+}
+
+#tiempo-view .indicator-row svg {
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
+  background: rgba(115, 168, 194, 0.08);
+  padding: 7px;
+  color: #91bdd1;
+}
+
+#tiempo-view .indicator-row strong {
+  min-width: 118px;
+  color: #e7edf0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+#tiempo-view .agronomic-card > p {
+  margin-top: 4px;
+  color: #8ea0aa;
+  font-size: 9px;
+}
+
+#tiempo-view .weather-week-card,
+#tiempo-view .weather-hourly-chart,
+#tiempo-view .table-card {
+  border-radius: 20px;
+  padding: 18px;
+}
+
+#tiempo-view .weather-week-card .panel-heading,
+#tiempo-view .weather-hourly-chart .panel-heading,
+#tiempo-view .table-card .panel-heading {
+  margin-bottom: 13px;
+}
+
+#tiempo-view .weather-week-card .panel-heading h3,
+#tiempo-view .weather-hourly-chart .panel-heading h3,
+#tiempo-view .table-card .panel-heading h3 {
+  color: #edf2f4;
+  font-size: 17px;
+}
+
+#tiempo-view .weather-week-grid {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#tiempo-view .weather-week-day {
+  min-height: 188px;
+  justify-items: stretch;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.018));
+  padding: 12px 8px 10px;
+  text-align: left;
+  backdrop-filter: blur(12px);
+}
+
+#tiempo-view .weather-week-day[aria-pressed="true"] {
+  border-color: rgba(126, 191, 220, 0.72);
+  background: linear-gradient(180deg, rgba(106, 169, 199, 0.19), rgba(69, 104, 129, 0.09));
+  box-shadow: inset 0 0 0 1px rgba(126, 191, 220, 0.16), 0 10px 24px rgba(0, 0, 0, 0.12);
+}
+
+.weather-week-day-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 31px;
+}
+
+#tiempo-view .weather-week-day-label small {
+  color: #a8bac4;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+#tiempo-view .weather-week-day-label small:first-child {
+  color: #edf4f7;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+#tiempo-view .weather-week-day > .weather-condition {
+  justify-self: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.weather-week-temperatures {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+  width: 100%;
+}
+
+#tiempo-view .weather-week-temperatures strong {
+  color: #f5f7f8;
+  font-size: 18px;
+}
+
+#tiempo-view .weather-week-temperatures em {
+  color: #91a5af;
+  font-size: 12px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-temperature-range {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.weather-temperature-range i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #79b7df, #f2b75e);
+}
+
+.weather-week-metrics,
+.weather-week-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 5px;
+  color: #9fb0ba;
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-week-metrics span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #9fd1e5;
+}
+
+.weather-week-secondary {
+  display: grid;
+  justify-content: stretch;
+  gap: 3px;
+  border-top: 1px solid rgba(255, 255, 255, 0.055);
+  padding-top: 7px;
+}
+
+#tiempo-view .weather-selected-day {
+  grid-template-columns: auto minmax(0, 1fr) minmax(150px, auto);
+  margin-top: 14px;
+  background:
+    linear-gradient(135deg, rgba(78, 117, 143, 0.16), rgba(20, 32, 44, 0.82));
+  padding: 14px 16px;
+}
+
+#tiempo-view .weather-selected-condition {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+#tiempo-view .weather-selected-copy strong {
+  color: #f4f7f8;
+  font-size: 13px;
+}
+
+#tiempo-view .weather-precipitation-summary strong {
+  color: #86cce5;
+  font-variant-numeric: tabular-nums;
+}
+
+#tiempo-view .weather-irrigation-guidance {
+  grid-column: 2 / -1;
+  border-top: 1px solid rgba(255, 255, 255, 0.075);
+  margin-top: 2px;
+  padding-top: 10px;
+  color: #b7c4ca;
+  font-size: 10px;
+}
+
+#tiempo-view .weather-irrigation-guidance strong {
+  color: #91bfd2;
+}
+
+#tiempo-view .weather-chart-area {
+  height: 320px;
+  margin-top: 4px;
+}
+
+#tiempo-view .weather-chart-tooltip {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(12, 22, 31, 0.96);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(16px);
+}
+
+#tiempo-view .weather-hourly-cards {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#tiempo-view .weather-hour-card {
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.035);
+  padding: 9px;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+#tiempo-view .weather-hour-card:hover,
+#tiempo-view .weather-hour-card-expanded {
+  border-color: rgba(126, 191, 220, 0.48);
+  background: rgba(94, 150, 181, 0.09);
+  transform: translateY(-1px);
+}
+
+#tiempo-view .weather-hour-summary {
+  grid-template-columns: 38px minmax(0, 1fr) 23px 14px;
+  color: #b2c5cf;
+}
+
+#tiempo-view .weather-hour-summary > time {
+  color: #edf3f5;
+  font-size: 11px;
+}
+
+#tiempo-view .weather-hour-summary > .weather-hour-temperature {
+  color: #f5f7f8;
+  font-size: 15px;
+}
+
+#tiempo-view .weather-hour-details {
+  border-top-color: rgba(255, 255, 255, 0.075);
+}
+
+#tiempo-view .weather-hour-details small {
+  color: #8fa1aa;
+}
+
+#tiempo-view .weather-hour-details b {
+  color: #dfe7ea;
+}
+
+@media (max-width: 1120px) {
+  #tiempo-view .weather-week-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  #tiempo-view .weather-hourly-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 850px) {
+  #tiempo-view .weather-current-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #tiempo-view .weather-view-header {
+    min-height: 0;
+  }
+
+  #tiempo-view .weather-view-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 620px) {
+  #tiempo-view {
+    gap: 11px;
+  }
+
+  #tiempo-view .weather-view-header {
+    border-radius: 18px;
+    padding: 17px;
+  }
+
+  #tiempo-view .weather-location-line {
+    width: 100%;
+  }
+
+  #tiempo-view .weather-location-line strong,
+  #tiempo-view .weather-location-line span {
+    white-space: normal;
+  }
+
+  #tiempo-view .weather-view-actions {
+    gap: 7px;
+  }
+
+  #tiempo-view .weather-view-actions .data-pill {
+    flex: 1;
+  }
+
+  #tiempo-view .current-weather {
+    min-height: 220px;
+    border-radius: 18px;
+    padding: 18px;
+  }
+
+  #tiempo-view .current-weather-temperature {
+    margin: 9px 0 18px;
+    font-size: 74px;
+  }
+
+  .current-weather-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .current-weather-metrics > div:nth-child(2) {
+    border-right: 0;
+  }
+
+  #tiempo-view .weather-week-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #tiempo-view .weather-week-day {
+    min-height: 176px;
+  }
+
+  #tiempo-view .weather-selected-day {
+    grid-template-columns: auto 1fr;
+  }
+
+  #tiempo-view .weather-irrigation-guidance {
+    grid-column: 1 / -1;
+  }
+
+  #tiempo-view .weather-chart-area {
+    height: 250px;
+  }
+
+  #tiempo-view .weather-hourly-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #tiempo-view .weather-week-card,
+  #tiempo-view .weather-hourly-chart,
+  #tiempo-view .table-card {
+    border-radius: 18px;
+  }
+}
+
+.current-weather-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: -12px 0 14px;
+  color: #c3d1d7;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-hourly-dynamic-header {
+  display: grid;
+  grid-template-columns: 150px 130px minmax(300px, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 74px;
+  margin: -2px 0 8px;
+}
+
+.weather-scrub-time,
+.weather-scrub-main,
+.weather-scrub-metrics,
+.weather-scrub-summary {
+  min-width: 0;
+}
+
+.weather-scrub-time {
+  display: grid;
+  gap: 5px;
+}
+
+.weather-scrub-time strong {
+  color: #f5f8fa;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.weather-scrub-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.weather-scrub-main strong {
+  color: #f7fafb;
+  font-size: 48px;
+  font-weight: 520;
+  letter-spacing: -3px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-scrub-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(80px, 1fr));
+  gap: 8px;
+}
+
+.weather-scrub-metrics > span {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  align-items: center;
+  min-width: 0;
+  gap: 2px 5px;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  padding-left: 9px;
+}
+
+.weather-scrub-metrics svg {
+  grid-row: 1 / span 2;
+  color: #91bdd1;
+}
+
+.weather-scrub-metrics small {
+  color: #91a5af;
+  font-size: 8px;
+}
+
+.weather-scrub-metrics strong {
+  color: #e7edf0;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-scrub-reset {
+  min-height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.055);
+  color: #c7d8e0;
+  padding: 0 10px;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.weather-scrub-summary {
+  display: grid;
+  gap: 5px;
+  color: #b8c6cd;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-scrub-summary span:first-child {
+  color: #edf3f5;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.weather-chart-scrub {
+  position: relative;
+  height: 300px;
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.weather-chart-scrub svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.weather-hour-strip-card {
+  overflow: hidden;
+}
+
+.weather-hour-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+.weather-hour-strip-item {
+  flex: 0 0 82px;
+  min-height: 112px;
+  scroll-snap-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.032);
+  color: #aebdc5;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 7px;
+  padding: 9px 6px;
+  transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.weather-hour-strip-item time {
+  color: #dbe4e8;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-hour-strip-item strong {
+  color: #f6f8f9;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-hour-rain {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 17px;
+  border-radius: 20px;
+  background: rgba(105, 184, 214, 0.11);
+  color: #92cfe7;
+  padding: 2px 6px;
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-hour-strip-active {
+  border-color: rgba(120, 194, 224, 0.7);
+  background: linear-gradient(180deg, rgba(107, 170, 200, 0.19), rgba(65, 101, 125, 0.09));
+  transform: translateY(-2px);
+}
+
+@media (max-width: 1120px) {
+  .weather-hourly-dynamic-header {
+    grid-template-columns: 130px 120px minmax(260px, 1fr);
+  }
+
+  .weather-scrub-reset {
+    grid-column: 3;
+    justify-self: end;
+  }
+}
+
+@media (max-width: 850px) {
+  .weather-hourly-dynamic-header {
+    grid-template-columns: 105px 112px 1fr;
+  }
+
+  .weather-scrub-metrics {
+    grid-template-columns: repeat(3, minmax(65px, 1fr));
+  }
+
+  .weather-scrub-reset {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 620px) {
+  .current-weather-range {
+    margin: 0 0 14px;
+  }
+
+  #tiempo-view .weather-week-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #tiempo-view .weather-week-day {
+    min-height: 68px;
+    grid-template-columns: 82px 34px 52px minmax(52px, 1fr) 72px;
+    align-items: center;
+    justify-items: start;
+    gap: 7px;
+    padding: 8px 10px;
+  }
+
+  .weather-week-day-label {
+    min-height: 0;
+  }
+
+  #tiempo-view .weather-week-day > .weather-condition {
+    justify-self: center;
+  }
+
+  .weather-week-temperatures {
+    justify-content: flex-start;
+  }
+
+  .weather-temperature-range {
+    width: 100%;
+  }
+
+  .weather-week-metrics {
+    display: grid;
+    justify-content: end;
+  }
+
+  .weather-week-secondary {
+    display: none;
+  }
+
+  .weather-hourly-dynamic-header {
+    grid-template-columns: 86px minmax(96px, 1fr);
+    gap: 8px;
+  }
+
+  .weather-scrub-time strong {
+    font-size: 16px;
+  }
+
+  .weather-scrub-main strong {
+    font-size: 39px;
+  }
+
+  .weather-scrub-metrics {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .weather-scrub-metrics > span {
+    padding-left: 7px;
+  }
+
+  .weather-scrub-reset {
+    grid-column: 1 / -1;
+  }
+
+  .weather-scrub-summary {
+    grid-column: 1 / -1;
+  }
+
+  .weather-chart-scrub {
+    height: 250px;
+  }
+
+  .weather-hour-strip-item {
+    flex-basis: 76px;
+  }
+}
+
+/* Vista principal: previsión semanal compacta y modal Condiciones */
+#tiempo-view .weather-week-grid {
+  grid-template-columns: 1fr;
+  gap: 5px;
+}
+
+#tiempo-view .weather-week-day {
+  min-height: 64px;
+  grid-template-columns: 92px 38px 72px minmax(100px, 1fr) 86px;
+  align-items: center;
+  justify-items: start;
+  border-radius: 12px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+#tiempo-view .weather-week-day-label {
+  min-height: 0;
+}
+
+#tiempo-view .weather-week-day > .weather-condition {
+  justify-self: center;
+  width: 34px;
+  height: 34px;
+}
+
+#tiempo-view .weather-week-temperatures {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+#tiempo-view .weather-week-metrics {
+  justify-content: flex-end;
+}
+
+#tiempo-view .weather-week-secondary {
+  display: none;
+}
+
+.weather-conditions-overlay {
+  position: fixed;
+  z-index: 120;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  background: rgba(5, 10, 15, 0.72);
+  backdrop-filter: blur(14px);
+  padding: 18px;
+}
+
+.weather-conditions-panel {
+  width: min(1120px, calc(100vw - 36px));
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 78% 0%, rgba(82, 156, 194, 0.12), transparent 30%),
+    linear-gradient(145deg, rgba(24, 38, 51, 0.98), rgba(12, 22, 31, 0.98));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.48);
+  padding: 18px 20px 20px;
+  color: #edf3f6;
+}
+
+.conditions-header {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+}
+
+.conditions-header h3 {
+  margin: 0;
+  color: #f5f8fa;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.conditions-close {
+  position: absolute;
+  left: 0;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  color: #c9d7de;
+  font-size: 21px;
+  line-height: 25px;
+}
+
+.conditions-week {
+  display: grid;
+  grid-template-columns: repeat(7, 44px);
+  justify-content: center;
+  gap: 8px;
+  margin: 4px auto 2px;
+}
+
+.conditions-week button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: #9fb0ba;
+  padding: 4px;
+}
+
+.conditions-week small {
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.conditions-week strong {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 50%;
+  color: #dfe8ec;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.conditions-week .conditions-day-active strong {
+  background: #58aadd;
+  color: #fff;
+  box-shadow: 0 5px 16px rgba(88, 170, 221, 0.28);
+}
+
+.conditions-full-date {
+  margin: 8px 0 10px;
+  color: #aebdc5;
+  font-size: 11px;
+  text-align: center;
+  text-transform: capitalize;
+  font-variant-numeric: tabular-nums;
+}
+
+.conditions-temperature-header {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto 150px;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 4px 2px 14px;
+}
+
+.conditions-temperature-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.conditions-temperature-main > strong {
+  color: #f8fafb;
+  font-size: 66px;
+  font-weight: 520;
+  letter-spacing: -5px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.conditions-range {
+  display: grid;
+  gap: 3px;
+  color: #b7c5cc;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.conditions-metric-select {
+  display: grid;
+  gap: 4px;
+  color: #91a5af;
+  font-size: 8px;
+}
+
+.conditions-metric-select select {
+  height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 10px;
+  background: #162735;
+  color: #edf3f6;
+  padding: 0 8px;
+  font-size: 10px;
+}
+
+.conditions-chart {
+  height: 300px;
+  margin-top: 8px;
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.conditions-chart svg {
+  width: 100%;
+  height: 100%;
+}
+
+.conditions-temperature-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, 82px);
+  width: fit-content;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  margin: 4px auto 0;
+  padding: 3px;
+}
+
+.conditions-temperature-toggle button {
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #9fb0ba;
+  font-size: 10px;
+}
+
+.conditions-temperature-toggle button.active {
+  background: rgba(101, 180, 224, 0.23);
+  color: #edf7fb;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+
+.conditions-temperature-description {
+  margin: 7px 0 10px;
+  color: #91a5af;
+  font-size: 9px;
+  text-align: center;
+}
+
+.conditions-scrub-value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  color: #b9c8cf;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.conditions-scrub-value strong {
+  color: #f4f8fa;
+  font-size: 12px;
+}
+
+.conditions-bottom-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(320px, 1.2fr);
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.conditions-rain-card,
+.conditions-agronomy-card {
+  min-height: 150px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.035);
+  padding: 14px;
+}
+
+.conditions-rain-card > div:nth-child(2) {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.conditions-rain-card > div:nth-child(2) strong {
+  color: #82d0ed;
+  font-size: 31px;
+  font-variant-numeric: tabular-nums;
+}
+
+.conditions-rain-card > div:nth-child(2) span {
+  color: #9fb0ba;
+  font-size: 9px;
+}
+
+.conditions-rain-bars {
+  display: flex;
+  align-items: end;
+  height: 48px;
+  gap: 3px;
+  margin-top: 7px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.conditions-rain-bars i {
+  flex: 1;
+  min-height: 4px;
+  border-radius: 3px 3px 0 0;
+  background: #5aaed1;
+  opacity: 0.48;
+}
+
+.conditions-rain-bars i.active {
+  background: #b9e7f7;
+  opacity: 1;
+}
+
+.conditions-agronomy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: #aebdc5;
+  font-size: 10px;
+}
+
+.conditions-agronomy-row strong {
+  color: #e8eef1;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.conditions-agronomy-card p {
+  display: grid;
+  gap: 4px;
+  margin: 9px 0 5px;
+  color: #b7c5cc;
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.conditions-agronomy-card p strong {
+  color: #91bdd1;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.conditions-agronomy-card small {
+  color: #91a5af;
+  font-size: 8px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 620px) {
+  .weather-conditions-overlay {
+    align-items: end;
+    padding: 0;
+  }
+
+  .weather-conditions-panel {
+    width: 100%;
+    max-height: calc(100vh - 10px);
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 24px 24px 0 0;
+    padding: 12px 12px calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .conditions-week {
+    grid-template-columns: repeat(7, minmax(38px, 1fr));
+    width: 100%;
+  }
+
+  .conditions-temperature-header {
+    grid-template-columns: 1fr auto;
+  }
+
+  .conditions-temperature-main > strong {
+    font-size: 55px;
+  }
+
+  .conditions-metric-select {
+    grid-column: 1 / -1;
+  }
+
+  .conditions-chart {
+    height: 250px;
+  }
+
+  .conditions-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .conditions-rain-card,
+  .conditions-agronomy-card {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 620px) {
+  #tiempo-view .weather-week-day {
+    grid-template-columns: 82px 34px 52px minmax(52px, 1fr) 72px;
+  }
+}
+
+.apple-weather-view {
+  --apple-glass: rgba(255, 255, 255, 0.055);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-weather-view > * {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.apple-weather-view *,
+.apple-conditions-panel * {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.apple-weather-view article,
+.apple-weather-view header,
+.apple-weather-view .panel-heading,
+.apple-weather-view .apple-agronomic-grid,
+.apple-weather-view .apple-daily-list,
+.apple-weather-view .apple-daily-list button {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.apple-weather-header {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgba(27, 43, 56, 0.96), rgba(16, 27, 38, 0.96));
+  padding: 16px 18px;
+}
+
+.apple-weather-kicker {
+  color: #94abb7;
+  font-size: 9px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.apple-weather-heading-row {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.apple-weather-heading-row h2 {
+  overflow-wrap: anywhere;
+  margin: 0;
+  color: #f6f8fa;
+  font-size: 24px;
+  letter-spacing: -0.7px;
+}
+
+.apple-weather-heading-row p,
+.apple-weather-updated {
+  margin: 3px 0 0;
+  color: #9bb0bb;
+  font-size: 9px;
+}
+
+.apple-weather-actions {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.apple-weather-actions a,
+.apple-weather-actions button {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.055);
+  color: #dfe8ec;
+  padding: 0 10px;
+  font-size: 9px;
+  text-decoration: none;
+}
+
+.apple-current-card,
+.apple-hour-strip-card,
+.apple-daily-card,
+.apple-agronomic-card,
+.apple-irrigation-card {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  min-width: 0;
+  max-width: 100%;
+  background: rgba(255, 255, 255, 0.055);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  backdrop-filter: blur(16px);
+}
+
+.apple-current-card {
+  min-height: 180px;
+  background:
+    radial-gradient(circle at 82% 25%, rgba(255, 199, 103, 0.12), transparent 28%),
+    linear-gradient(145deg, rgba(43, 65, 82, 0.72), rgba(22, 35, 47, 0.84));
+  padding: 16px 18px;
+}
+
+.apple-current-location {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  color: #91b9ce;
+}
+
+.apple-current-location div {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.apple-current-location strong {
+  overflow-wrap: anywhere;
+  color: #dfe8ec;
+  font-size: 10px;
+}
+
+.apple-current-location span {
+  color: #94a7b1;
+  font-size: 9px;
+}
+
+.apple-current-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.apple-current-main > div {
+  display: grid;
+}
+
+.apple-current-main > div strong {
+  color: #f7fafb;
+  font-size: 68px;
+  font-weight: 500;
+  letter-spacing: -5px;
+  line-height: 0.95;
+}
+
+.apple-current-main > div span {
+  color: #cad6dc;
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.apple-current-range {
+  margin: 10px 0 0;
+  color: #aebdc5;
+  font-size: 10px;
+}
+
+.apple-hour-strip-card,
+.apple-daily-card,
+.apple-agronomic-card,
+.apple-irrigation-card {
+  padding: 14px 16px;
+}
+
+.apple-hour-strip {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 2px 6px;
+}
+
+.apple-hour-strip button {
+  flex: 0 0 42px;
+  min-height: 48px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0;
+  scroll-snap-align: start;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: #bcc8ce;
+  padding: 4px 2px;
+}
+
+.apple-hour-strip button:hover {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.apple-hour-strip time {
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-hour-strip strong {
+  color: #f4f7f8;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-hour-strip .weather-condition {
+  width: 26px;
+  height: 28px;
+}
+
+.apple-daily-list {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.apple-daily-list button {
+  min-height: 52px;
+  display: grid;
+  grid-template-columns: minmax(70px, 94px) 38px 48px minmax(40px, 1fr) 48px 38px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: #bcc8ce;
+  padding: 5px 8px;
+  text-align: left;
+}
+
+.apple-daily-list button.active,
+.apple-daily-list button:hover {
+  border-color: rgba(107, 183, 216, 0.42);
+  background: rgba(105, 169, 198, 0.09);
+}
+
+.apple-daily-list button > strong {
+  color: #edf3f5;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-daily-min,
+.apple-daily-max {
+  color: #9fb1ba;
+  font-size: 11px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-daily-max {
+  color: #edf3f5;
+  font-weight: 650;
+}
+
+.apple-daily-bar {
+  position: relative;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.apple-daily-bar i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #72bddb, #b6d782 58%, #f0b55f);
+}
+
+.apple-daily-rain {
+  color: #87cde6;
+  font-size: 8px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-agronomic-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.apple-agronomic-card > div:not(.section-kicker),
+.apple-modal-agronomy > div:not(.section-kicker) {
+  min-height: 42px;
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  color: #b2c0c7;
+  font-size: 10px;
+}
+
+.apple-agronomic-card > div strong,
+.apple-modal-agronomy > div strong {
+  color: #edf3f5;
+  font-size: 9px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-irrigation-card p {
+  margin: 10px 0;
+  color: #bdcad0;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.apple-irrigation-card > div:last-child {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.apple-irrigation-card > div:last-child span {
+  display: grid;
+  gap: 3px;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  padding-left: 8px;
+}
+
+.apple-irrigation-card small {
+  color: #91a5af;
+  font-size: 8px;
+}
+
+.apple-irrigation-card strong {
+  color: #e8eef1;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-conditions-overlay {
+  position: fixed;
+  z-index: 120;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow-x: clip;
+  overflow-y: auto;
+  max-width: 100%;
+  min-width: 0;
+  background: rgba(5, 10, 15, 0.72);
+  backdrop-filter: blur(14px);
+  padding: 16px;
+}
+
+.apple-conditions-panel {
+  width: min(1080px, calc(100vw - 32px));
+  max-width: 100%;
+  min-width: 0;
+  max-height: calc(100vh - 32px);
+  overflow-x: clip;
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 78% 0%, rgba(82, 156, 194, 0.12), transparent 30%),
+    linear-gradient(145deg, rgba(24, 38, 51, 0.98), rgba(12, 22, 31, 0.98));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.48);
+  padding: 14px 18px 18px;
+}
+
+.apple-conditions-header {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+}
+
+.apple-conditions-header h3 {
+  margin: 0;
+  color: #f5f8fa;
+  font-size: 17px;
+}
+
+.apple-conditions-header button {
+  position: absolute;
+  left: 0;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  color: #c9d7de;
+  font-size: 21px;
+  line-height: 26px;
+}
+
+.apple-conditions-week {
+  display: grid;
+  grid-template-columns: repeat(7, 44px);
+  justify-content: center;
+  gap: 7px;
+  margin-top: 3px;
+}
+
+.apple-conditions-week button {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  border: 0;
+  background: transparent;
+  color: #9fb0ba;
+  padding: 3px;
+}
+
+.apple-conditions-week small {
+  font-size: 9px;
+}
+
+.apple-conditions-week strong {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 50%;
+  color: #dfe8ec;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-conditions-week button.active strong {
+  background: #58aadd;
+  color: #fff;
+  box-shadow: 0 5px 16px rgba(88, 170, 221, 0.28);
+}
+
+.apple-conditions-date {
+  margin: 5px 0 8px;
+  color: #b3c1c8;
+  font-size: 10px;
+  text-align: center;
+  text-transform: capitalize;
+}
+
+.apple-conditions-temp {
+  display: grid;
+  grid-template-columns: 1fr auto 160px;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 10px;
+}
+
+.apple-conditions-temp-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.apple-conditions-temp-main strong {
+  color: #f8fafb;
+  font-size: 60px;
+  font-weight: 520;
+  letter-spacing: -4px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-conditions-range {
+  display: grid;
+  gap: 3px;
+  color: #bac7cd;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-temperature-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  padding: 3px;
+}
+
+.apple-temperature-toggle button {
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #9fb0ba;
+  font-size: 9px;
+}
+
+.apple-temperature-toggle button.active {
+  background: rgba(101, 180, 224, 0.23);
+  color: #edf7fb;
+}
+
+.apple-temperature-description {
+  margin: 6px 0;
+  color: #91a5af;
+  font-size: 9px;
+  text-align: center;
+}
+
+.apple-modal-hour-strip {
+  display: grid;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  padding: 4px 0;
+}
+
+.apple-modal-hour-strip button {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: #adbfc7;
+  padding: 2px 0;
+}
+
+.apple-modal-hour-strip .weather-condition {
+  width: 13px;
+  height: 16px;
+}
+
+.apple-modal-hour-strip .weather-condition svg {
+  width: 12px;
+  height: 12px;
+}
+
+.apple-modal-hour-strip time,
+.apple-modal-hour-strip strong {
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-modal-hour-strip strong {
+  color: #eef3f5;
+  font-size: 12px;
+}
+
+.apple-scrub-summary {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: #b7c5cc;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-scrub-summary strong,
+.apple-scrub-summary span:nth-of-type(1) {
+  color: #f2f6f7;
+  font-size: 11px;
+}
+
+.apple-condition-chart {
+  height: 275px;
+  touch-action: pan-y;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.apple-condition-chart svg {
+  width: 100%;
+  height: 100%;
+}
+
+.apple-modal-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(320px, 1.2fr);
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.apple-rain-card,
+.apple-modal-agronomy {
+  min-height: 145px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.035);
+  padding: 12px;
+}
+
+.apple-rain-card > div:nth-child(2) {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.apple-rain-card > div:nth-child(2) strong {
+  color: #82d0ed;
+  font-size: 29px;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-rain-card > div:nth-child(2) span {
+  color: #9fb0ba;
+  font-size: 9px;
+}
+
+.apple-rain-bars {
+  display: flex;
+  align-items: end;
+  height: 44px;
+  gap: 2px;
+  margin-top: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.apple-rain-bars i {
+  flex: 1;
+  min-height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: #5aaed1;
+  opacity: 0.45;
+}
+
+.apple-rain-bars i.active {
+  background: #b9e7f7;
+  opacity: 1;
+}
+
+.apple-modal-agronomy p {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 4px;
+  color: #b7c5cc;
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.apple-modal-agronomy p strong {
+  color: #91bdd1;
+  text-transform: uppercase;
+}
+
+.apple-modal-agronomy small {
+  color: #91a5af;
+  font-size: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 850px) {
+  .apple-agronomic-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .apple-modal-bottom {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 620px) {
+  .apple-weather-heading-row {
+    align-items: flex-start;
+  }
+
+  .apple-weather-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .apple-current-main > div strong {
+    font-size: 58px;
+  }
+
+  .apple-daily-list button {
+    grid-template-columns: minmax(64px, 82px) 30px 32px minmax(30px, 1fr) 32px 28px;
+    gap: 3px;
+    padding-right: 5px;
+    padding-left: 5px;
+  }
+
+  .apple-daily-list button > strong {
+    overflow: hidden;
+    font-size: 9px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .apple-daily-min,
+  .apple-daily-max {
+    font-size: 10px;
+  }
+
+  .apple-daily-rain {
+    font-size: 7px;
+  }
+
+  .apple-conditions-overlay {
+    align-items: end;
+    padding: 0;
+  }
+
+  .apple-conditions-panel {
+    width: 100%;
+    max-height: calc(100vh - 8px);
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 24px 24px 0 0;
+    padding: 10px 10px calc(14px + env(safe-area-inset-bottom));
+  }
+
+  .apple-conditions-week {
+    grid-template-columns: repeat(7, minmax(38px, 1fr));
+    width: 100%;
+  }
+
+  .apple-conditions-temp {
+    grid-template-columns: 1fr auto;
+  }
+
+  .apple-temperature-toggle {
+    grid-column: 1 / -1;
+  }
+
+  .apple-condition-chart {
+    height: 250px;
+  }
+
+  .apple-modal-hour-strip {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .apple-modal-hour-strip button {
+    width: 100%;
+    min-width: 0;
+    flex: initial;
+    min-height: 32px;
+  }
+}
+
+@media (max-width: 380px) {
+  .apple-weather-heading-row {
+    align-items: flex-start;
+  }
+
+  .apple-weather-actions a,
+  .apple-weather-actions button {
+    min-height: 31px;
+    padding: 0 7px;
+    font-size: 8px;
+  }
+
+  .apple-daily-list button {
+    grid-template-columns: minmax(54px, 68px) 26px 28px minmax(26px, 1fr) 28px 24px;
+    gap: 2px;
+  }
+
+  .apple-daily-list button > .weather-condition {
+    width: 26px;
+  }
+
+  .apple-current-card,
+  .apple-hour-strip-card,
+  .apple-daily-card,
+  .apple-agronomic-card,
+  .apple-irrigation-card {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+}
+
+/* Weather detail refinements */
+.apple-weather-header {
+  border-color: rgba(255, 255, 255, 0.1);
+  background:
+    radial-gradient(circle at 88% 0%, rgba(117, 183, 125, 0.08), transparent 32%),
+    linear-gradient(135deg, rgba(26, 41, 32, 0.97), rgba(21, 31, 25, 0.98));
+}
+
+.apple-current-card {
+  background:
+    radial-gradient(circle at 82% 18%, rgba(228, 191, 112, 0.1), transparent 28%),
+    linear-gradient(145deg, rgba(38, 55, 42, 0.92), rgba(24, 37, 29, 0.96));
+}
+
+.apple-hour-strip-card,
+.apple-daily-card,
+.apple-agronomic-card,
+.apple-irrigation-card {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(26, 41, 32, 0.78);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025), 0 10px 24px rgba(0, 0, 0, 0.1);
+}
+
+.apple-hour-strip,
+.apple-conditions-overlay,
+.apple-conditions-panel {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.apple-hour-strip::-webkit-scrollbar,
+.apple-conditions-overlay::-webkit-scrollbar,
+.apple-conditions-panel::-webkit-scrollbar {
+  display: none;
+}
+
+.apple-hour-strip button {
+  color: #dce8dc;
+}
+
+.apple-hour-strip button:hover {
+  border-color: rgba(156, 198, 154, 0.22);
+  background: rgba(156, 198, 154, 0.06);
+}
+
+.weather-condition-moon {
+  color: #cbd9e8;
+}
+
+.weather-condition-partly,
+.weather-condition-moon-cloud {
+  position: relative;
+  width: 1.5em;
+  height: 1.5em;
+  color: #c1cbc3;
+}
+
+.weather-condition-partly .weather-icon-sun {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #f0c66e;
+}
+
+.weather-condition-partly .weather-icon-cloud {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  color: #c8d2d5;
+  fill: rgba(200, 210, 213, 0.12);
+}
+
+.weather-condition-moon-cloud .weather-icon-moon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: #d2deea;
+}
+
+.weather-condition-moon-cloud .weather-icon-cloud {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  color: #bac6cc;
+  fill: rgba(186, 198, 204, 0.12);
+}
+
+.apple-modal-hour-strip button:active,
+.apple-modal-hour-strip button:focus:not(:focus-visible) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.apple-agronomic-card > div:not(.section-kicker),
+.apple-modal-agronomy > div:not(.section-kicker) {
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  min-width: 0;
+}
+
+.apple-indicator-icon {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+}
+
+.apple-indicator-soil {
+  background: rgba(105, 184, 214, 0.1);
+  color: #86cde5;
+}
+
+.apple-indicator-temperature {
+  background: rgba(228, 191, 112, 0.1);
+  color: #e8c77e;
+}
+
+.apple-indicator-window {
+  background: rgba(156, 198, 154, 0.1);
+  color: #a9d2a7;
+}
+
+.apple-agronomic-card .apple-indicator-state,
+.apple-modal-agronomy .apple-indicator-state {
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  padding: 4px 8px;
+  font-size: 8px;
+  line-height: 1.2;
+  white-space: normal;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.apple-indicator-state.state-warning {
+  border-color: rgba(216, 121, 112, 0.26);
+  background: rgba(216, 121, 112, 0.14);
+  color: #f0aaa0;
+}
+
+.apple-indicator-state.state-good {
+  border-color: rgba(117, 183, 125, 0.22);
+  background: rgba(117, 183, 125, 0.12);
+  color: #b7d9b3;
+}
+
+.apple-indicator-state.state-neutral {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.055);
+  color: #bdc9ce;
+}
+
+.apple-irrigation-card .section-kicker {
+  color: #b4d7b3;
+}
+
+.apple-irrigation-card .section-kicker svg,
+.apple-modal-agronomy p strong svg {
+  color: #9cc69a;
+}
+
+.apple-modal-agronomy p strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.apple-conditions-panel {
+  border-color: #344139;
+  background:
+    radial-gradient(circle at 78% 0%, rgba(117, 183, 125,  0.07), transparent 30%),
+    linear-gradient(145deg, rgba(26, 41, 32, 0.99), rgba(21, 31, 25, 0.99));
+}
+
+.apple-conditions-week button.active strong {
+  background: #75b77d;
+  box-shadow: 0 5px 16px rgba(117, 183, 125, 0.22);
+}
+
+.apple-modal-hour-strip button {
+  border-radius: 5px;
+}
+
+.apple-modal-hour-strip button:focus-visible {
+  outline: 2px solid #75b77d;
+  outline-offset: 1px;
+}
+
+@media (max-width: 620px) {
+  .apple-agronomic-card > div:not(.section-kicker),
+  .apple-modal-agronomy > div:not(.section-kicker) {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 5px;
+  }
+
+  .apple-agronomic-card .apple-indicator-state,
+  .apple-modal-agronomy .apple-indicator-state {
+    padding: 4px 6px;
+    font-size: 7px;
+  }
+
+  .apple-condition-chart {
+    touch-action: pan-y;
+  }
+}

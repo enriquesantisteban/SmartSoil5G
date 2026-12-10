@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { PointerEvent as ReactPointerEvent, TouchEvent as ReactTouchEvent } from 'react'
 import useSWR from 'swr'
 import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
-import { AlertTriangle, Check, CheckCircle2, ChevronDown, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Download, Droplets, MapPin, Printer, Radio, RefreshCw, Sun, Thermometer, Wind, Zap } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, Clock3, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Download, Droplets, ExternalLink, MapPin, Moon, Printer, Radio, RefreshCw, Sun, Thermometer, Wind, Zap } from 'lucide-react'
 import type { AiForecastResult } from '@/lib/ai-forecast'
 import { formatCompactDisplayDate, formatDisplayDate } from '@/lib/date-format'
 import { useNarrowViewport } from '@/lib/use-narrow-viewport'
@@ -11,6 +12,9 @@ import { getCropMoistureThreshold, resolveProbeCoordinates, type DenodlMeasureme
 
 type ProbeSnapshot = { probe: HydroBallProbe; snapshot: DenodlSnapshot }
 type MetricAggregate = { average: number; min: number; max: number; count: number } | null
+type HourlyWeather = NonNullable<WeatherForecast['hourly']>[number]
+
+const HOURLY_ICON_SLOTS = Array.from({ length: 12 }, (_, index) => index * 2)
 
 const metricLabels: Record<DenodlMeasurementKey, string> = {
   humedad_volumetrica: 'Humedad volumétrica (%)', tension_hidrica: 'Tensión hídrica (kPa)',
@@ -34,7 +38,8 @@ function formatHour(value: string) {
 
 function weatherCondition(code: number | null | undefined) {
   if (code === 0) return { Icon: Sun, label: 'Cielo despejado', tone: 'sun' }
-  if (code === 1 || code === 2) return { Icon: CloudSun, label: 'Parcialmente nuboso', tone: 'sun' }
+  if (code === 1) return { Icon: Sun, label: 'Mayormente despejado', tone: 'sun' }
+  if (code === 2) return { Icon: CloudSun, label: 'Parcialmente nuboso', tone: 'sun' }
   if (code === 3) return { Icon: Cloud, label: 'Nublado', tone: 'cloud' }
   if (code === 45 || code === 48) return { Icon: CloudFog, label: 'Niebla', tone: 'fog' }
   if ([51, 53, 55].includes(code ?? -1)) return { Icon: CloudDrizzle, label: 'Llovizna', tone: 'rain' }
@@ -50,7 +55,57 @@ function weatherCondition(code: number | null | undefined) {
 function WeatherConditionIcon({ code, size = 18 }: { code: number | null | undefined; size?: number }) {
   const condition = weatherCondition(code)
   const Icon = condition.Icon
+  if (Icon === CloudSun) {
+    return <span className="weather-condition weather-condition-partly" style={{ width: size, height: size }} role="img" aria-label={condition.label}>
+      <Sun className="weather-icon-sun" size={size * 0.68} aria-hidden="true"/>
+      <Cloud className="weather-icon-cloud" size={size * 0.78} aria-hidden="true"/>
+    </span>
+  }
   return <span className={`weather-condition weather-condition-${condition.tone}`} role="img" aria-label={condition.label}><Icon size={size} aria-hidden="true"/></span>
+}
+
+function hourlyWeatherCondition(hour: HourlyWeather) {
+  const code = hour.code
+  const baseCondition = weatherCondition(code)
+  const hourOfDay = Number(hour.time.slice(11, 13))
+  const isNight = hour.isDay === false || (hour.isDay === undefined && (hourOfDay < 7 || hourOfDay >= 19))
+
+  if (code === null) return baseCondition
+  if ([45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99].includes(code ?? -1)) {
+    return baseCondition
+  }
+  if (isNight) {
+    if (code === 2 || code === 3) return { Icon: CloudMoon, label: 'Noche nubosa', tone: 'cloud' }
+    return { Icon: Moon, label: 'Noche despejada', tone: 'moon' }
+  }
+  if (code === 0 || code === 1) return { Icon: Sun, label: 'Despejado', tone: 'sun' }
+  if (code === 2) return { Icon: CloudSun, label: 'Parcialmente nuboso', tone: 'sun' }
+  if (code === 3) return { Icon: Cloud, label: 'Nublado', tone: 'cloud' }
+  return baseCondition
+}
+
+function HourlyWeatherIcon({ hour, size = 16 }: { hour: HourlyWeather; size?: number }) {
+  const condition = hourlyWeatherCondition(hour)
+  const Icon = condition.Icon
+  if (Icon === CloudSun) {
+    return <span className="weather-condition weather-condition-partly" style={{ width: size, height: size }} role="img" aria-label={`${condition.label}, ${formatHour(hour.time)}`}>
+      <Sun className="weather-icon-sun" size={size * 0.68} aria-hidden="true"/>
+      <Cloud className="weather-icon-cloud" size={size * 0.78} aria-hidden="true"/>
+    </span>
+  }
+  if (Icon === CloudMoon) {
+    return <span className="weather-condition weather-condition-moon-cloud" style={{ width: size, height: size }} role="img" aria-label={`${condition.label}, ${formatHour(hour.time)}`}>
+      <Moon className="weather-icon-moon" size={size * 0.66} aria-hidden="true"/>
+      <Cloud className="weather-icon-cloud" size={size * 0.76} aria-hidden="true"/>
+    </span>
+  }
+  return <span className={`weather-condition weather-condition-${condition.tone}`} role="img" aria-label={`${condition.label}, ${formatHour(hour.time)}`}><Icon size={size} aria-hidden="true"/></span>
+}
+
+function getHourIndexForSlot(hours: HourlyWeather[], slot: number) {
+  const exactIndex = hours.findIndex((hour) => Number(hour.time.slice(11, 13)) === slot)
+  if (exactIndex >= 0) return exactIndex
+  return Math.min(hours.length - 1, Math.round((slot / 23) * (hours.length - 1)))
 }
 
 function displayWeatherValue(value: number | null | undefined, decimals = 1) {
@@ -59,6 +114,19 @@ function displayWeatherValue(value: number | null | undefined, decimals = 1) {
 
 function formatWeatherMeasure(value: number | null | undefined, unit: string, decimals = 1) {
   return value === null || value === undefined ? 'Sin datos' : `${value.toFixed(decimals)} ${unit}`
+}
+
+function smoothChartPath(points: Array<{ x: number; y: number }>) {
+  if (!points.length) return ''
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`
+  let path = `M ${points[0].x} ${points[0].y}`
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const current = points[index]
+    const next = points[index + 1]
+    const controlX = (current.x + next.x) / 2
+    path += ` C ${controlX} ${current.y}, ${controlX} ${next.y}, ${next.x} ${next.y}`
+  }
+  return path
 }
 
 function precipitationStatus(rain: number | null, probability: number | null) {
@@ -132,11 +200,379 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
   tension?: number
 }) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
-  const [expandedHour, setExpandedHour] = useState<string | null>(null)
+  const [conditionsOpen, setConditionsOpen] = useState(false)
+  const [scrubIndex, setScrubIndex] = useState<number | null>(null)
+  const [temperatureMode, setTemperatureMode] = useState<'real' | 'apparent'>('real')
+  const hourlyStripRef = useRef<HTMLDivElement>(null)
+
+  const days = forecast.detailedDays ?? []
+  const selectedDay = days.find((day) => day.date === selectedDate) ?? days[0]
+  const today = days[0]
+  const initialHours = today ? (forecast.hourly ?? []).filter((hour) => hour.time.slice(0, 10) === today.date) : []
+  const hours = selectedDay ? (forecast.hourly ?? []).filter((hour) => hour.time.slice(0, 10) === selectedDay.date) : []
+  const timezone = forecast.timezone ?? 'Europe/Madrid'
+  const threshold = getCropMoistureThreshold(probe.crop, forecast)
+  const stress = (moisture !== undefined && moisture < threshold) || (tension !== undefined && tension >= 50)
+  const frost = selectedDay?.temperatureMin != null && selectedDay.temperatureMin <= 2
+  const heat = selectedDay?.temperatureMax != null && selectedDay.temperatureMax >= 35
+  const treatmentHour = !forecast.stale && hours.find((hour) =>
+    hour.rainProbability !== null && hour.rainProbability < 25 &&
+    hour.wind !== null && hour.wind < 20 &&
+    hour.temperature !== null && hour.temperature >= 8 && hour.temperature <= 28,
+  )
+  const irrigationGuidance = forecast.stale
+    ? 'La previsión está desactualizada; actualiza los datos antes de planificar el riego.'
+    : !selectedDay
+      ? 'No hay previsión meteorológica para orientar el riego.'
+      : moisture !== undefined && moisture < threshold
+        ? `La humedad actual (${moisture.toFixed(1)}% VWC) está bajo el umbral orientativo (${threshold}%). Confirma en campo antes de decidir.`
+        : selectedDay.rain !== null && selectedDay.rain >= 4
+          ? `Precipitación prevista: ${selectedDay.rain.toFixed(1)} mm (${displayWeatherValue(selectedDay.rainProbability, 0)}% de probabilidad). Revisa la humedad antes de posponer un riego.`
+          : `Precipitación prevista: ${selectedDay.rain?.toFixed(1) ?? '—'} mm (${displayWeatherValue(selectedDay.rainProbability, 0)}% de probabilidad). Ajusta el riego según humedad y demanda.`
+  const updatedAt = forecast.updatedAt
+    ? formatDisplayDate(forecast.updatedAt, { includeTime: true, includeSeconds: true, timeZone: timezone })
+    : null
+
+  useEffect(() => {
+    if (!days.some((day) => day.date === selectedDate)) setSelectedDate(days[0]?.date ?? null)
+  }, [days, selectedDate])
+
+  useEffect(() => {
+    setScrubIndex(null)
+  }, [selectedDate])
+
+  useEffect(() => {
+    if (!conditionsOpen) return
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setConditionsOpen(false)
+    }
+    document.addEventListener('keydown', close)
+    return () => document.removeEventListener('keydown', close)
+  }, [conditionsOpen])
+
+  const weeklyMinimum = days.reduce((minimum, day) =>
+    day.temperatureMin !== null ? Math.min(minimum, day.temperatureMin) : minimum, 50)
+  const weeklyMaximum = days.reduce((maximum, day) =>
+    day.temperatureMax !== null ? Math.max(maximum, day.temperatureMax) : maximum, -50)
+  const weeklyRange = Math.max(1, weeklyMaximum - weeklyMinimum)
+
+  const dayLabel = (day: (typeof days)[number], index: number) => {
+    if (index === 0) return 'Hoy'
+    const date = new Date(`${day.date}T12:00:00Z`)
+    const label = new Intl.DateTimeFormat('es-ES', { weekday: 'long', timeZone: 'UTC' }).format(date)
+    return label.charAt(0).toUpperCase() + label.slice(1)
+  }
+
+  const fullDate = (date: string) =>
+    new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+      .format(new Date(`${date}T12:00:00Z`))
+
+  const modeValues = hours.map((hour) => temperatureMode === 'apparent'
+    ? (hour.apparentTemperature ?? hour.temperature)
+    : hour.temperature)
+  const modeTemperatures = modeValues.filter((value): value is number => value !== null)
+  const modeMinimum = modeTemperatures.length ? Math.min(...modeTemperatures) : null
+  const modeMaximum = modeTemperatures.length ? Math.max(...modeTemperatures) : null
+  const scrubbedHour = scrubIndex !== null ? hours[scrubIndex] : null
+
+  const scrubChart = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!hours.length) return
+    const bounds = event.currentTarget.getBoundingClientRect()
+    if (!bounds.width) return
+    const ratio = Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width))
+    setScrubIndex(Math.round(ratio * (hours.length - 1)))
+  }
+
+  const scrubChartTouch = (event: ReactTouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0]
+    if (!touch || !hours.length) return
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const ratio = Math.min(1, Math.max(0, (touch.clientX - bounds.left) / bounds.width))
+    setScrubIndex(Math.round(ratio * (hours.length - 1)))
+  }
+
+  const chartLeft = 52
+  const chartRight = 948
+  const chartTop = 48
+  const chartBottom = 272
+  const chartPoints = hours.map((hour, index) => {
+    const value = modeValues[index]
+    const y = chartBottom - (Math.max(0, Math.min(24, value ?? 0)) / 24) * (chartBottom - chartTop)
+    const x = hours.length <= 1 ? chartLeft : chartLeft + (index / (hours.length - 1)) * (chartRight - chartLeft)
+    return { x, y }
+  })
+  const chartLine = smoothChartPath(chartPoints)
+  const chartArea = chartPoints.length
+    ? `${chartLine} L ${chartPoints.at(-1)!.x} ${chartBottom} L ${chartPoints[0].x} ${chartBottom} Z`
+    : ''
+  const currentIndex = hours.findIndex((hour) => forecast.current?.time && hour.time <= forecast.current.time)
+  const safeCurrentIndex = currentIndex >= 0 ? currentIndex : 0
+  const scrubPoint = scrubIndex !== null ? chartPoints[scrubIndex] : null
+
+  return <section className="view-stack apple-weather-view" id="tiempo-view">
+    <header className="apple-weather-header">
+      <div className="apple-weather-kicker">TRABAJO · {probe.farm} · {probe.plot} - {probe.crop}</div>
+      <div className="apple-weather-heading-row">
+        <div>
+          <h2>Tiempo y previsión</h2>
+          <p>{timezone} · Open-Meteo</p>
+        </div>
+        <div className="apple-weather-actions">
+          <a href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer" aria-label="Abrir Open-Meteo">
+            <ExternalLink size={13}/> Open-Meteo
+          </a>
+          <button type="button" onClick={onRefresh} disabled={refreshing} aria-label="Actualizar previsión">
+            <RefreshCw size={13} className={refreshing ? 'weather-refresh-spinning' : ''}/>
+            {refreshing ? 'Actualizando' : 'Actualizar'}
+          </button>
+        </div>
+      </div>
+      <p className="apple-weather-updated">{updatedAt ? `Última actualización: ${updatedAt}` : loading ? 'Consultando Open-Meteo…' : 'Sin actualización disponible'}</p>
+      {forecast.stale && <p className="weather-data-warning">Los datos conservados están desactualizados.</p>}
+    </header>
+
+    <article className="apple-current-card">
+      <div className="apple-current-location">
+        <MapPin size={14}/>
+        <div><strong>{probe.farm}</strong><span>{probe.plot} - {probe.crop}</span></div>
+      </div>
+      <div className="apple-current-main">
+        <div>
+          <strong>{forecast.current?.temperature == null ? '—' : `${Math.round(forecast.current.temperature)}°`}</strong>
+          <span>{forecast.current ? weatherCondition(forecast.current.code).label : 'Sin datos'}</span>
+        </div>
+        <WeatherConditionIcon code={forecast.current?.code} size={52}/>
+      </div>
+      <p className="apple-current-range">
+        Máx. {selectedDay?.temperatureMax == null ? '—' : `${Math.round(selectedDay.temperatureMax)}°`} ·
+        Mín. {selectedDay?.temperatureMin == null ? '—' : `${Math.round(selectedDay.temperatureMin)}°`} ·
+        Sensación {forecast.current?.apparentTemperature == null ? 'Sin datos' : `${Math.round(forecast.current.apparentTemperature)}°`}
+      </p>
+    </article>
+
+    {initialHours.length > 0 && <article className="apple-hour-strip-card">
+      <div className="panel-heading"><div><div className="section-kicker">HOY · POR HORAS</div><h3>Previsión inmediata</h3></div></div>
+      <div className="apple-hour-strip" ref={hourlyStripRef}>
+        {HOURLY_ICON_SLOTS.map((slot) => {
+          const index = getHourIndexForSlot(initialHours, slot)
+          const hour = initialHours[index]
+          if (!hour) return null
+          return <button
+            type="button"
+            key={slot}
+            onClick={() => { setSelectedDate(today?.date ?? null); setConditionsOpen(true); setScrubIndex(index) }}
+            aria-label={`Abrir Condiciones a las ${String(slot).padStart(2, '0')}:00`}
+          >
+            <HourlyWeatherIcon hour={hour} size={18}/>
+          </button>
+        })}
+      </div>
+    </article>}
+
+    <article className="apple-daily-card">
+      <div className="panel-heading"><div><div className="section-kicker">7 DÍAS</div><h3>Previsión diaria</h3></div></div>
+      {days.length ? <div className="apple-daily-list">
+        {days.map((day, index) => {
+          const active = day.date === selectedDay?.date
+          const left = day.temperatureMin !== null ? `${Math.max(0, ((day.temperatureMin - weeklyMinimum) / weeklyRange) * 100)}%` : '0%'
+          const width = day.temperatureMin !== null && day.temperatureMax !== null
+            ? `${Math.max(12, ((day.temperatureMax - day.temperatureMin) / weeklyRange) * 100)}%`
+            : '100%'
+          return <button
+            type="button"
+            key={day.date}
+            className={active ? 'active' : ''}
+            aria-pressed={active}
+            onClick={() => { setSelectedDate(day.date); setConditionsOpen(true); setScrubIndex(null) }}
+          >
+            <strong>{dayLabel(day, index)}</strong>
+            <WeatherConditionIcon code={day.code} size={25}/>
+            <span className="apple-daily-min">{day.temperatureMin == null ? '—' : `${Math.round(day.temperatureMin)}°`}</span>
+            <span className="apple-daily-bar"><i style={{ left, width }}/></span>
+            <span className="apple-daily-max">{day.temperatureMax == null ? '—' : `${Math.round(day.temperatureMax)}°`}</span>
+            {(day.rainProbability ?? 0) > 0 && <span className="apple-daily-rain">{day.rainProbability!.toFixed(0)}%</span>}
+          </button>
+        })}
+      </div> : <div className="empty-state">Sin previsión disponible.</div>}
+    </article>
+
+    <div className="apple-agronomic-grid">
+      <article className="apple-agronomic-card">
+        <div className="section-kicker">INDICADORES AGRONÓMICOS</div>
+        <div><span className="apple-indicator-icon apple-indicator-soil"><Droplets size={15}/></span><span>Estrés hídrico</span><strong className={`apple-indicator-state ${moisture === undefined && tension === undefined ? 'state-neutral' : stress ? 'state-warning' : 'state-good'}`}>{moisture === undefined && tension === undefined ? 'Sin datos' : stress ? 'Riesgo alto' : 'Riesgo bajo'}</strong></div>
+        <div><span className="apple-indicator-icon apple-indicator-temperature"><Thermometer size={15}/></span><span>Helada / calor</span><strong className={`apple-indicator-state ${frost || heat ? 'state-warning' : 'state-good'}`}>{frost ? 'Riesgo de helada' : heat ? 'Riesgo de calor' : 'Sin riesgo previsto'}</strong></div>
+        <div><span className="apple-indicator-icon apple-indicator-window"><Clock3 size={15}/></span><span>Ventana de tratamiento</span><strong className={`apple-indicator-state ${treatmentHour ? 'state-good' : 'state-neutral'}`}>{treatmentHour ? formatHour(treatmentHour.time) : 'Sin ventana clara'}</strong></div>
+      </article>
+      {selectedDay && <article className="apple-irrigation-card">
+        <div className="section-kicker"><Droplets size={14}/> ORIENTACIÓN DE RIEGO</div>
+        <p>{irrigationGuidance}</p>
+        <div>
+          <span><small>Humedad VWC</small><strong>{moisture == null ? 'Sin datos' : `${moisture.toFixed(1)}%`}</strong></span>
+          <span><small>Umbral</small><strong>{threshold}%</strong></span>
+          <span><small>ET0</small><strong>{selectedDay.evapotranspiration == null ? 'Sin datos' : `${selectedDay.evapotranspiration.toFixed(1)} mm`}</strong></span>
+        </div>
+      </article>}
+    </div>
+
+    {conditionsOpen && selectedDay && <div className="apple-conditions-overlay" role="dialog" aria-modal="true" aria-label="Condiciones del día">
+      <article className="apple-conditions-panel">
+        <header className="apple-conditions-header">
+          <button type="button" aria-label="Cerrar Condiciones" onClick={() => setConditionsOpen(false)}>×</button>
+          <h3>Condiciones</h3>
+        </header>
+
+        <div className="apple-conditions-week">
+          {days.map((day) => {
+            const active = day.date === selectedDay.date
+            const date = new Date(`${day.date}T12:00:00Z`)
+            const letter = new Intl.DateTimeFormat('es-ES', { weekday: 'narrow', timeZone: 'UTC' }).format(date).toUpperCase()
+            return <button type="button" key={day.date} className={active ? 'active' : ''} aria-pressed={active} onClick={() => { setSelectedDate(day.date); setScrubIndex(null) }}>
+              <small>{letter}</small><strong>{date.getUTCDate()}</strong>
+            </button>
+          })}
+        </div>
+        <p className="apple-conditions-date">{fullDate(selectedDay.date)}</p>
+
+        <div className="apple-conditions-temp">
+          <div className="apple-conditions-temp-main">
+            <strong>{temperatureMode === 'apparent'
+              ? (forecast.current?.apparentTemperature ?? modeMaximum)?.toFixed(0)
+              : (forecast.current?.temperature ?? modeMaximum)?.toFixed(0)}°</strong>
+            <WeatherConditionIcon code={selectedDay.code} size={42}/>
+          </div>
+          <div className="apple-conditions-range"><span>Máx. {modeMaximum?.toFixed(0) ?? '—'}°</span><span>Mín. {modeMinimum?.toFixed(0) ?? '—'}°</span></div>
+          <div className="apple-temperature-toggle" role="group" aria-label="Tipo de temperatura">
+            <button type="button" className={temperatureMode === 'real' ? 'active' : ''} onClick={() => setTemperatureMode('real')}>Real</button>
+            <button type="button" className={temperatureMode === 'apparent' ? 'active' : ''} onClick={() => setTemperatureMode('apparent')}>Sensación</button>
+          </div>
+        </div>
+        <p className="apple-temperature-description">{temperatureMode === 'real' ? 'La temperatura real.' : 'La sensación térmica.'}</p>
+
+        <div className="apple-modal-hour-strip" role="group" aria-label="Iconos meteorológicos cada dos horas">
+          {HOURLY_ICON_SLOTS.map((slot) => {
+            const index = getHourIndexForSlot(hours, slot)
+            const hour = hours[index]
+            if (!hour) return null
+            return <button
+              type="button"
+              key={slot}
+              aria-label={`Seleccionar tramo ${String(slot).padStart(2, '0')}:00`}
+              onClick={() => setScrubIndex(index)}
+            >
+              <HourlyWeatherIcon hour={hour} size={15}/>
+            </button>
+          })}
+        </div>
+
+        {scrubbedHour && <div className="apple-scrub-summary">
+          <strong>{formatHour(scrubbedHour.time)}</strong>
+          <WeatherConditionIcon code={scrubbedHour.code} size={24}/>
+          <span>{(temperatureMode === 'apparent' ? scrubbedHour.apparentTemperature ?? scrubbedHour.temperature : scrubbedHour.temperature)?.toFixed(1).replace('.', ',')}°</span>
+          <span>lluvia {formatWeatherMeasure(scrubbedHour.rain, 'mm')}</span>
+          <span>viento {formatWeatherMeasure(scrubbedHour.wind, 'km/h')}</span>
+        </div>}
+
+        <div
+          className="apple-condition-chart"
+          role="slider"
+          tabIndex={0}
+          aria-label="Gráfica horaria de temperatura"
+          aria-valuemin={0}
+          aria-valuemax={Math.max(0, hours.length - 1)}
+          aria-valuenow={scrubIndex ?? 0}
+          onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); scrubChart(event) }}
+          onPointerMove={(event) => { if (event.pointerType === 'mouse' || event.buttons === 1) scrubChart(event) }}
+          onTouchStart={scrubChartTouch}
+          onTouchMove={scrubChartTouch}
+          onKeyDown={(event) => {
+            if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+            event.preventDefault()
+            setScrubIndex((current) => Math.min(hours.length - 1, Math.max(0, (current ?? 0) + (event.key === 'ArrowRight' ? 1 : -1))))
+          }}
+        >
+          <svg viewBox="0 0 1000 310" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="appleConditionsFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#72bde5" stopOpacity="0.36"/>
+                <stop offset="100%" stopColor="#72bde5" stopOpacity="0"/>
+              </linearGradient>
+            </defs>
+            {Array.from({ length: 9 }).map((_, index) => {
+              const value = index * 3
+              const y = chartBottom - (value / 24) * (chartBottom - chartTop)
+              return <g key={value}><line x1={chartLeft} x2={chartRight} y1={y} y2={y} stroke="rgba(255,255,255,.09)" strokeDasharray="4 8"/><text x="8" y={y + 4} fill="#91a5af" fontSize="11">{value}°</text></g>
+            })}
+            {[0, 6, 12, 18].map((hourIndex) => {
+              const point = chartPoints[Math.min(hourIndex, chartPoints.length - 1)]
+              return point ? <g key={hourIndex}><line x1={point.x} x2={point.x} y1={chartTop} y2={chartBottom} stroke="rgba(255,255,255,.055)"/><text x={point.x} y="294" fill="#91a5af" fontSize="12" textAnchor="middle">{String(hourIndex).padStart(2, '0')}</text></g> : null
+            })}
+            {chartArea && <path d={chartArea} fill="url(#appleConditionsFill)"/>}
+            {chartLine && <path d={chartLine} fill="none" stroke="#66b8ea" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>}
+            {chartPoints.slice(0, safeCurrentIndex).map((point, index) => {
+              const next = chartPoints[index + 1]
+              return next ? <line key={index} x1={point.x} x2={next.x} y1={point.y} y2={next.y} stroke="#91a5af" strokeWidth="3" strokeDasharray="5 7"/> : null
+            })}
+            {modeMinimum !== null && chartPoints.length > 0 && (() => {
+              const index = modeValues.indexOf(modeMinimum)
+              const point = chartPoints[Math.max(0, index)]
+              return point ? <g><rect x={point.x - 30} y={Math.max(8, point.y - 44)} width="60" height="24" rx="12" fill="#1b2d39" stroke="rgba(255,255,255,.12)"/><text x={point.x} y={Math.max(24, point.y - 28)} fill="#a9d9ef" fontSize="11" textAnchor="middle">Mín. {modeMinimum.toFixed(0)}°</text></g> : null
+            })()}
+            {modeMaximum !== null && chartPoints.length > 0 && (() => {
+              const index = modeValues.indexOf(modeMaximum)
+              const point = chartPoints[Math.max(0, index)]
+              return point ? <g><rect x={point.x - 30} y={Math.max(8, point.y - 44)} width="60" height="24" rx="12" fill="#1b2d39" stroke="rgba(255,255,255,.12)"/><text x={point.x} y={Math.max(24, point.y - 28)} fill="#ffd18a" fontSize="11" textAnchor="middle">Máx. {modeMaximum.toFixed(0)}°</text></g> : null
+            })()}
+            {scrubPoint && <g><line x1={scrubPoint.x} x2={scrubPoint.x} y1={chartTop} y2={chartBottom} stroke="#f2f8fb" strokeWidth="2" strokeOpacity=".82"/><circle cx={scrubPoint.x} cy={scrubPoint.y} r="9" fill="#eef7fb" opacity=".16"/><circle cx={scrubPoint.x} cy={scrubPoint.y} r="5" fill="#fff" stroke="#66b8ea" strokeWidth="3"/></g>}
+          </svg>
+        </div>
+
+        <div className="apple-modal-bottom">
+          <article className="apple-rain-card">
+            <div className="section-kicker">PROBABILIDAD DE PRECIPITACIÓN</div>
+            <div><strong>{selectedDay.rainProbability == null ? '—' : `${selectedDay.rainProbability.toFixed(0)}%`}</strong><span>{selectedDay.rain?.toFixed(1) ?? '—'} mm previstas</span></div>
+            <div className="apple-rain-bars">
+              {hours.map((hour, index) => <i key={hour.time} className={scrubIndex === index ? 'active' : ''} style={{ height: `${Math.max(5, hour.rainProbability ?? 0)}%` }}/>)}
+            </div>
+          </article>
+          <article className="apple-modal-agronomy">
+            <div className="section-kicker">INDICADORES AGRONÓMICOS</div>
+            <div><span className="apple-indicator-icon apple-indicator-soil"><Droplets size={14}/></span><span>Estrés hídrico</span><strong className={`apple-indicator-state ${moisture === undefined && tension === undefined ? 'state-neutral' : stress ? 'state-warning' : 'state-good'}`}>{moisture === undefined && tension === undefined ? 'Sin datos' : stress ? 'Riesgo alto' : 'Riesgo bajo'}</strong></div>
+            <div><span className="apple-indicator-icon apple-indicator-temperature"><Thermometer size={14}/></span><span>Helada / calor</span><strong className={`apple-indicator-state ${frost || heat ? 'state-warning' : 'state-good'}`}>{frost ? 'Riesgo de helada' : heat ? 'Riesgo de calor' : 'Sin riesgo previsto'}</strong></div>
+            <div><span className="apple-indicator-icon apple-indicator-window"><Clock3 size={14}/></span><span>Ventana de tratamiento</span><strong className={`apple-indicator-state ${treatmentHour ? 'state-good' : 'state-neutral'}`}>{treatmentHour ? formatHour(treatmentHour.time) : 'Sin ventana clara'}</strong></div>
+            <p><strong><Droplets size={13}/> Orientación de riego</strong>{irrigationGuidance}</p>
+            <small>VWC {moisture == null ? 'sin lectura' : `${moisture.toFixed(1)}%`} · Umbral {threshold}% · ET0 {formatWeatherMeasure(selectedDay.evapotranspiration, 'mm')} · Máx. {formatWeatherMeasure(selectedDay.temperatureMax, '°C')}</small>
+          </article>
+        </div>
+      </article>
+    </div>}
+  </section>
+}
+
+export function LegacyWeatherView({ forecast, loading, validating, error, manualRefreshError, refreshing, onRefresh, probe, moisture, tension }: {
+  forecast: WeatherForecast
+  loading: boolean
+  validating: boolean
+  error?: Error
+  manualRefreshError: string | null
+  refreshing: boolean
+  onRefresh: () => void
+  probe: HydroBallProbe
+  moisture?: number
+  tension?: number
+}) {
+  const [selectedDate, setSelectedDate] = useState<string | null>(null)
+  const [inspectedHourIndex, setInspectedHourIndex] = useState<number | null>(null)
+  const [conditionsOpen, setConditionsOpen] = useState(false)
+  const [conditionMetric, setConditionMetric] = useState<'temperature' | 'precipitation' | 'wind' | 'et0'>('temperature')
+  const [temperatureMode, setTemperatureMode] = useState<'real' | 'apparent'>('real')
+  const hourlyStripRef = useRef<HTMLDivElement>(null)
   const isNarrowViewport = useNarrowViewport()
   const current = forecast.current
   const days = forecast.detailedDays ?? []
   const selectedDay = days.find((day) => day.date === selectedDate) ?? days[0]
+  const weeklyMinimum = days.reduce((minimum, day) => day.temperatureMin !== null && day.temperatureMin !== undefined ? Math.min(minimum, day.temperatureMin) : minimum, 50)
+  const weeklyMaximum = days.reduce((maximum, day) => day.temperatureMax !== null && day.temperatureMax !== undefined ? Math.max(maximum, day.temperatureMax) : maximum, -50)
+  const weeklyRange = weeklyMaximum - weeklyMinimum
   const hours = selectedDay ? (forecast.hourly ?? []).filter((hour) => hour.time.slice(0, 10) === selectedDay.date) : []
   const threshold = getCropMoistureThreshold(probe.crop, forecast)
   const stress = (moisture !== undefined && moisture < threshold) || (tension !== undefined && tension >= 50)
@@ -163,19 +599,90 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
     ? formatDisplayDate(forecast.updatedAt, { includeTime: true, includeSeconds: true, timeZone: timezone })
     : null
 
+  const chartTemperatures = hours
+    .map((hour) => hour.temperature)
+    .filter((value): value is number => value !== null)
+  const chartTemperatureMin = chartTemperatures.length ? Math.min(...chartTemperatures) - 2 : 0
+  const chartTemperatureMax = chartTemperatures.length ? Math.max(...chartTemperatures) + 2 : 20
+  const chartTemperatureRange = Math.max(1, chartTemperatureMax - chartTemperatureMin)
+  const chartWidth = 1000
+  const chartLeft = 44
+  const chartRight = 956
+  const chartTop = 24
+  const chartBottom = 270
+  const chartPoints = hours.map((hour, index) => {
+    const x = hours.length <= 1 ? chartLeft : chartLeft + (index / (hours.length - 1)) * (chartRight - chartLeft)
+    const temperature = hour.temperature ?? chartTemperatureMin
+    const y = chartBottom - ((temperature - chartTemperatureMin) / chartTemperatureRange) * (chartBottom - chartTop)
+    return { x, y }
+  })
+  const chartLinePath = smoothChartPath(chartPoints)
+  const chartAreaPath = chartPoints.length
+    ? `${chartLinePath} L ${chartPoints[chartPoints.length - 1].x} ${chartBottom} L ${chartPoints[0].x} ${chartBottom} Z`
+    : ''
+  const maxHourlyRain = Math.max(1, ...hours.map((hour) => hour.rain ?? 0))
+  const inspectedHour = inspectedHourIndex !== null ? hours[inspectedHourIndex] : undefined
+
+  const scrubToPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!hours.length) return
+    const bounds = event.currentTarget.getBoundingClientRect()
+    if (bounds.width <= 0) return
+    const viewX = ((event.clientX - bounds.left) / bounds.width) * chartWidth
+    const clampedX = Math.min(chartRight, Math.max(chartLeft, viewX))
+    const ratio = (clampedX - chartLeft) / (chartRight - chartLeft)
+    setInspectedHourIndex(Math.round(ratio * (hours.length - 1)))
+  }
+
+  const conditionValues = hours.map((hour) => temperatureMode === 'apparent'
+    ? (hour.apparentTemperature ?? hour.temperature)
+    : hour.temperature)
+  const conditionTemperatures = conditionValues.filter((value): value is number => value !== null)
+  const conditionMinimum = conditionTemperatures.length ? Math.min(...conditionTemperatures) : null
+  const conditionMaximum = conditionTemperatures.length ? Math.max(...conditionTemperatures) : null
+
   useEffect(() => {
     if (!days.some((day) => day.date === selectedDate)) setSelectedDate(days[0]?.date ?? null)
   }, [days, selectedDate])
 
+  useEffect(() => {
+    setInspectedHourIndex(null)
+  }, [selectedDate])
+
+  useEffect(() => {
+    if (!conditionsOpen) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setConditionsOpen(false)
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    return () => document.removeEventListener('keydown', closeOnEscape)
+  }, [conditionsOpen])
+
+  useEffect(() => {
+    if (inspectedHourIndex === null || !hourlyStripRef.current) return
+    const item = hourlyStripRef.current.querySelector<HTMLElement>(`[data-hour-index="${inspectedHourIndex}"]`)
+    item?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
+  }, [inspectedHourIndex])
+
   return <section className="view-stack" id="tiempo-view">
-    <div className="view-title">
-      <div>
-        <div className="section-kicker">METEOROLOGÍA AGRÍCOLA</div>
-        <h2>Tiempo · {probe.farm}</h2>
-        <p>{probe.plot} · {forecast.source === 'open-meteo' ? 'Open-Meteo' : 'Previsión no disponible'} · {forecast.timezone ?? 'Zona horaria no informada'}.</p>
+    <div className="view-title weather-view-header">
+      <div className="weather-title-copy">
+        <div className="section-kicker">TRABAJO · {probe.farm} · {probe.plot} - {probe.crop}</div>
+        <h2>Tiempo y previsión</h2>
+        <p className="weather-header-description">Consulta el clima, la demanda atmosférica y la ventana operativa de tu cultivo.</p>
+        <div className="weather-location-line">
+          <MapPin size={14} aria-hidden="true"/>
+          <div>
+            <strong>{probe.farm} - {probe.plot} - {probe.crop}</strong>
+            <span>{probe.plot} · Open-Meteo · {timezone}</span>
+          </div>
+        </div>
         <p className="weather-update-time">{updatedAt ? `Última actualización: ${updatedAt}` : loading ? 'Consultando Open-Meteo…' : 'Sin actualización meteorológica disponible'}</p>
       </div>
       <div className="weather-view-actions">
+        <a className="outline-button weather-external-link" href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">
+          <ExternalLink size={14}/>
+          <span>Open-Meteo</span>
+        </a>
         <span className={`data-pill ${forecast.stale && forecast.source === 'open-meteo' ? 'weather-stale-pill' : ''}`}>
           {loading ? 'Cargando…' : forecast.stale && forecast.source === 'open-meteo' ? 'Datos desactualizados' : validating || refreshing ? 'Actualizando…' : forecast.source === 'open-meteo' ? 'Open-Meteo' : 'Sin previsión'}
         </span>
@@ -190,15 +697,27 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
 
     <div className="weather-current-grid">
       <article className="view-card current-weather">
-        <div className="current-weather-heading">
-          <WeatherConditionIcon code={current?.code}/>
-          <div className="current-weather-summary">
+        <div className="current-weather-top">
+          <div>
             <small>Condiciones actuales</small>
-            <strong>{current?.temperature === null || current?.temperature === undefined ? '—' : `${Math.round(current.temperature)}°`}</strong>
+            <span>{current ? weatherCondition(current.code).label : 'Sin información meteorológica'}</span>
           </div>
+          <WeatherConditionIcon code={current?.code} size={38}/>
         </div>
-        <p>Sensación {current?.apparentTemperature == null ? 'Sin datos' : `${Math.round(current.apparentTemperature)}°`} · {current?.humidity == null ? 'Sin datos' : `${current.humidity}%`} humedad · {current?.wind == null ? 'Sin datos' : `${current.wind} km/h`} viento</p>
-        <p>Precipitación actual: {current?.precipitation == null ? 'Sin datos' : `${current.precipitation} mm`}</p>
+        <strong className="current-weather-temperature">{current?.temperature === null || current?.temperature === undefined ? '—' : `${Math.round(current.temperature)}°`}</strong>
+        <div className="current-weather-range">
+          <span>Máx. {selectedDay?.temperatureMax === null || selectedDay?.temperatureMax === undefined ? '—' : `${Math.round(selectedDay.temperatureMax)}°`}</span>
+          <span>·</span>
+          <span>Mín. {selectedDay?.temperatureMin === null || selectedDay?.temperatureMin === undefined ? '—' : `${Math.round(selectedDay.temperatureMin)}°`}</span>
+          <span>·</span>
+          <span>Sensación {current?.apparentTemperature == null ? 'Sin datos' : `${Math.round(current.apparentTemperature)}°`}</span>
+        </div>
+        <div className="current-weather-metrics">
+          <div><Thermometer size={15}/><span>Sensación</span><strong>{current?.apparentTemperature == null ? 'Sin datos' : `${Math.round(current.apparentTemperature)}°`}</strong></div>
+          <div><Droplets size={15}/><span>Humedad</span><strong>{current?.humidity == null ? 'Sin datos' : `${current.humidity}%`}</strong></div>
+          <div><Wind size={15}/><span>Viento</span><strong>{current?.wind == null ? 'Sin datos' : `${current.wind} km/h`}</strong></div>
+          <div><CloudRain size={15}/><span>Precipitación</span><strong>{current?.precipitation == null ? 'Sin datos' : `${current.precipitation} mm`}</strong></div>
+        </div>
       </article>
       <article className="view-card agronomic-card">
         <div className="section-kicker">INDICADORES AGRONÓMICOS · {selectedDay ? `${selectedDay.day} · ${formatDisplayDate(selectedDay.date)}` : 'SIN PREVISIÓN'}</div>
@@ -219,23 +738,40 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
           {days.map((day, index) => {
             const selected = day.date === selectedDay?.date
             const label = index === 0 ? 'Hoy' : index === 1 ? 'Mañana' : index === 2 ? 'Pasado mañana' : day.day
-            return <button className="weather-week-day" type="button" key={day.date} aria-pressed={selected} aria-label={`Previsión para ${label}, ${day.day}`} onClick={() => setSelectedDate(day.date)}>
-              <small>{label}</small>
-              <small>{formatDisplayDate(day.date)}</small>
+            const rangeLeft = day.temperatureMin !== null && weeklyRange > 0 ? `${Math.max(0, ((day.temperatureMin - weeklyMinimum) / weeklyRange) * 100)}%` : '0%'
+            const rangeWidth = day.temperatureMin !== null && day.temperatureMax !== null && weeklyRange > 0
+              ? `${Math.max(10, ((day.temperatureMax - day.temperatureMin) / weeklyRange) * 100)}%`
+              : '100%'
+            return <button className="weather-week-day" type="button" key={day.date} aria-pressed={selected} aria-label={`Abrir Condiciones para ${label}, ${day.day}`} onClick={() => { setSelectedDate(day.date); setConditionsOpen(true) }}>
+              <span className="weather-week-day-label">
+                <small>{label}</small>
+                <small>{formatDisplayDate(day.date)}</small>
+              </span>
               <WeatherConditionIcon code={day.code} size={19}/>
-              <strong>{day.temperatureMax === null ? 'Sin datos' : `${day.temperatureMax.toFixed(0)}°`} <em>/ {day.temperatureMin === null ? 'Sin datos' : `${day.temperatureMin.toFixed(0)}°`}</em></strong>
-              <span>{day.rainProbability === null ? 'Prob. sin datos' : `${day.rainProbability.toFixed(0)}% prob.`}</span>
-              <span>{formatWeatherMeasure(day.rain, 'mm')}</span>
-              <i><b style={{ height: day.rainProbability === null ? '0%' : `${Math.min(100, Math.max(0, day.rainProbability))}%` }}/></i>
-              <small>Viento máx. {formatWeatherMeasure(day.windMax, 'km/h')}</small>
-              <small>ET₀ {displayWeatherValue(day.evapotranspiration)} mm</small>
+              <div className="weather-week-temperatures">
+                <strong>{day.temperatureMax === null ? '—' : `${day.temperatureMax.toFixed(0)}°`}</strong>
+                <em>{day.temperatureMin === null ? '—' : `${day.temperatureMin.toFixed(0)}°`}</em>
+              </div>
+              <div className="weather-temperature-range" aria-label="Rango térmico">
+                <i style={{ left: rangeLeft, width: rangeWidth }}/>
+              </div>
+              <div className="weather-week-metrics">
+                <span><CloudRain size={12}/>{day.rainProbability === null ? '—' : `${day.rainProbability.toFixed(0)}%`}</span>
+                <span>{formatWeatherMeasure(day.rain, 'mm')}</span>
+              </div>
+              <div className="weather-week-secondary">
+                <span>Viento máx. {formatWeatherMeasure(day.windMax, 'km/h')}</span>
+                <span>ET₀ {displayWeatherValue(day.evapotranspiration)} mm</span>
+              </div>
             </button>
           })}
         </div>
         {selectedDay && <div className="weather-selected-day">
-          <WeatherConditionIcon code={selectedDay.code} size={25}/>
+          <div className="weather-selected-condition">
+            <WeatherConditionIcon code={selectedDay.code} size={28}/>
+          </div>
           <div className="weather-selected-copy">
-            <span className="section-kicker">PREVISIÓN DEL DÍA SELECCIONADO</span>
+            <span className="section-kicker">DÍA SELECCIONADO</span>
             <strong>{selectedDay.day} · {formatDisplayDate(selectedDay.date)} · {weatherCondition(selectedDay.code).label}</strong>
             <span>Máx. {formatWeatherMeasure(selectedDay.temperatureMax, '°C')} · Mín. {formatWeatherMeasure(selectedDay.temperatureMin, '°C')}</span>
           </div>
@@ -251,46 +787,302 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
     </article>
 
     {selectedDay && <article className="view-card weather-hourly-chart">
-      <div className="panel-heading"><div><div className="section-kicker">PREVISIÓN HORARIA · {selectedDay.day} · {formatDisplayDate(selectedDay.date)}</div><h3>Temperatura y precipitación</h3><p>Datos horarios locales de {formatDisplayDate(selectedDay.date)}; lluvia acumulada y probabilidad se presentan por separado.</p></div></div>
-      {hours.length ? <div className="weather-chart-area"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={hours} margin={{ top: 14, right: 12, left: 0, bottom: 3 }}>
-        <defs><linearGradient id="weatherTempFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#d5a873" stopOpacity={0.2}/><stop offset="100%" stopColor="#d5a873" stopOpacity={0.01}/></linearGradient></defs>
-        <CartesianGrid vertical={false} stroke="#344139" strokeDasharray="3 5"/>
-        <XAxis dataKey="time" tickFormatter={formatHour} interval="preserveStartEnd" minTickGap={isNarrowViewport ? 28 : 22} tickMargin={6} padding={{ left: 10, right: 14 }} tick={{fill:'#a2b1a4',fontSize:isNarrowViewport ? 8 : 9}} axisLine={false} tickLine={false}/>
-        <YAxis yAxisId="temp" tick={{fill:'#a2b1a4',fontSize:9}} axisLine={false} tickLine={false} unit="°" width={38}/>
-        <YAxis yAxisId="rain" orientation="right" tick={{fill:'#a2b1a4',fontSize:9}} axisLine={false} tickLine={false} unit="mm" width={42}/>
-        <Tooltip content={({ active, payload, label }) => {
-          if (!active || !payload?.length) return null
-          const hour = payload[0]?.payload as (typeof hours)[number] | undefined
-          if (!hour) return null
-          return <div className="weather-chart-tooltip"><strong>{formatDisplayDate(hour.time, { includeTime: true })}</strong><span>{weatherCondition(hour.code).label}</span><span>Temperatura <b>{formatWeatherMeasure(hour.temperature, '°C')}</b></span><span>Prob. precipitación <b>{hour.rainProbability === null ? 'Sin datos' : `${hour.rainProbability}%`}</b></span><span>Precipitación <b>{formatWeatherMeasure(hour.rain, 'mm')}</b></span></div>
-        }}/>
-        <Bar yAxisId="rain" dataKey="rain" name="Precipitación" fill="#83c8d8" radius={[3,3,0,0]} maxBarSize={15}/>
-        <Area yAxisId="temp" dataKey="temperature" name="Temperatura" type="monotone" stroke="#d5a873" strokeWidth={2.5} fill="url(#weatherTempFill)" dot={false} activeDot={{r:4}}/>
-      </ComposedChart></ResponsiveContainer></div> : <div className="empty-state">No hay datos horarios para {selectedDay.day}.</div>}
+      <div className="weather-hourly-dynamic-header">
+        {inspectedHour ? <>
+          <div className="weather-scrub-time">
+            <span className="section-kicker">PREVISIÓN HORARIA</span>
+            <strong>{formatHour(inspectedHour.time)}</strong>
+          </div>
+          <div className="weather-scrub-main">
+            <WeatherConditionIcon code={inspectedHour.code} size={32}/>
+            <strong>{inspectedHour.temperature === null ? '—' : `${inspectedHour.temperature.toFixed(1).replace('.', ',')}°`}</strong>
+          </div>
+          <div className="weather-scrub-metrics">
+            <span><CloudRain size={13}/><small>Precipitación</small><strong>{formatWeatherMeasure(inspectedHour.rain, 'mm')}</strong></span>
+            <span><Droplets size={13}/><small>Prob. lluvia</small><strong>{inspectedHour.rainProbability === null ? '—' : `${inspectedHour.rainProbability.toFixed(0)}%`}</strong></span>
+            <span><Wind size={13}/><small>Viento</small><strong>{formatWeatherMeasure(inspectedHour.wind, 'km/h')}</strong></span>
+          </div>
+          <button className="weather-scrub-reset" type="button" onClick={() => setInspectedHourIndex(null)}>Volver al resumen</button>
+        </> : <>
+          <div className="weather-scrub-time">
+            <span className="section-kicker">RESUMEN DE {selectedDay.day}</span>
+            <strong>{formatDisplayDate(selectedDay.date)}</strong>
+          </div>
+          <div className="weather-scrub-main">
+            <WeatherConditionIcon code={selectedDay.code} size={32}/>
+            <strong>{selectedDay.temperatureMax === null ? '—' : `${selectedDay.temperatureMax.toFixed(0)}°`}</strong>
+          </div>
+          <div className="weather-scrub-summary">
+            <span>{weatherCondition(selectedDay.code).label}</span>
+            <span>Máx. {formatWeatherMeasure(selectedDay.temperatureMax, '°C')} · Mín. {formatWeatherMeasure(selectedDay.temperatureMin, '°C')}</span>
+          </div>
+        </>}
+      </div>
+
+      {hours.length ? <div
+        className="weather-chart-area weather-chart-scrub"
+        role="slider"
+        tabIndex={0}
+        aria-label="Desliza sobre la previsión horaria"
+        aria-valuemin={0}
+        aria-valuemax={hours.length - 1}
+        aria-valuenow={inspectedHourIndex ?? 0}
+        onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); scrubToPointer(event) }}
+        onPointerMove={(event) => { if (event.pointerType === 'mouse' || event.buttons === 1) scrubToPointer(event) }}
+        onTouchStart={(event) => {
+          const touch = event.touches[0]
+          if (!touch) return
+          const bounds = event.currentTarget.getBoundingClientRect()
+          const viewX = ((touch.clientX - bounds.left) / bounds.width) * chartWidth
+          const ratio = (Math.min(chartRight, Math.max(chartLeft, viewX)) - chartLeft) / (chartRight - chartLeft)
+          setInspectedHourIndex(Math.round(ratio * (hours.length - 1)))
+        }}
+        onTouchMove={(event) => {
+          const touch = event.touches[0]
+          if (!touch) return
+          const bounds = event.currentTarget.getBoundingClientRect()
+          const viewX = ((touch.clientX - bounds.left) / bounds.width) * chartWidth
+          const ratio = (Math.min(chartRight, Math.max(chartLeft, viewX)) - chartLeft) / (chartRight - chartLeft)
+          setInspectedHourIndex(Math.round(ratio * (hours.length - 1)))
+        }}
+        onKeyDown={(event) => {
+          if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+          event.preventDefault()
+          setInspectedHourIndex((current) => {
+            const base = current ?? 0
+            return Math.min(hours.length - 1, Math.max(0, base + (event.key === 'ArrowRight' ? 1 : -1)))
+          })
+        }}
+      >
+        <svg viewBox={`0 0 ${chartWidth} 300`} preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="weatherTempFillInteractive" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#73b9dc" stopOpacity="0.30"/>
+              <stop offset="55%" stopColor="#e0b36f" stopOpacity="0.12"/>
+              <stop offset="100%" stopColor="#e0b36f" stopOpacity="0"/>
+            </linearGradient>
+            <filter id="weatherScrubGlow" x="-100%" y="-100%" width="300%" height="300%">
+              <feGaussianBlur stdDeviation="5" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          {[0, 1, 2, 3].map((line) => {
+            const y = chartTop + (line / 3) * (chartBottom - chartTop)
+            return <line key={line} x1={chartLeft} x2={chartRight} y1={y} y2={y} stroke="rgba(255,255,255,.07)" strokeDasharray="4 7"/>
+          })}
+          {hours.map((hour, index) => {
+            const rain = hour.rain ?? 0
+            const barHeight = rain / maxHourlyRain * 48
+            const x = chartPoints[index]?.x ?? chartLeft
+            return <rect key={`rain-${hour.time}`} x={x - 5} y={chartBottom - barHeight} width="10" height={barHeight} rx="5" fill="#69b8d6" opacity={rain > 0 ? 0.48 : 0.12}/>
+          })}
+          {chartAreaPath && <path d={chartAreaPath} fill="url(#weatherTempFillInteractive)"/>}
+          {chartLinePath && <path d={chartLinePath} fill="none" stroke="#f1bb67" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>}
+          {Array.from({ length: 7 }).map((_, index) => {
+            const hourIndex = hours.length <= 1 ? 0 : Math.round((index / 6) * (hours.length - 1))
+            const point = chartPoints[hourIndex]
+            return <g key={`tick-${index}`}><text x={point?.x ?? chartLeft} y="294" fill="#91a5af" fontSize="12" textAnchor="middle">{formatHour(hours[hourIndex]?.time ?? `${String(index * 4).padStart(2, '0')}:00`)}</text></g>
+          })}
+          {inspectedHourIndex !== null && chartPoints[inspectedHourIndex] && (() => {
+            const point = chartPoints[inspectedHourIndex]
+            return <g>
+              <line x1={point.x} x2={point.x} y1={chartTop} y2={chartBottom} stroke="#dff3ff" strokeWidth="2" strokeOpacity="0.82"/>
+              <circle cx={point.x} cy={point.y} r="10" fill="#dff3ff" opacity="0.14"/>
+              <circle cx={point.x} cy={point.y} r="5.5" fill="#fff4d6" stroke="#f1bb67" strokeWidth="3" filter="url(#weatherScrubGlow)"/>
+            </g>
+          })()}
+        </svg>
+      </div> : <div className="empty-state">No hay datos horarios para {selectedDay.day}.</div>}
       <div className="weather-chart-legend"><span><i className="legend-temp"/> Temperatura (°C)</span><span><i className="legend-precip"/> Precipitación (mm)</span></div>
     </article>}
 
-    <article className="view-card table-card">
-      <div className="panel-heading"><div><div className="section-kicker">PREVISIÓN HORARIA · {selectedDay ? `${selectedDay.day} · ${formatDisplayDate(selectedDay.date)}` : 'SIN DATOS'}</div><h3>Horas del día seleccionado</h3></div></div>
-      {hours.length ? <div className="weather-hourly-cards" aria-label={`Previsión horaria para ${selectedDay?.day ?? 'el día seleccionado'}`}>{hours.map((hour) => {
-        const expanded = expandedHour === hour.time
-        const detailsId = `weather-hour-details-${hour.time.replace(/[^0-9]/g, '')}`
-        return <article className={`weather-hour-card${expanded ? ' weather-hour-card-expanded' : ''}`} key={hour.time}>
-          <button className="weather-hour-summary" type="button" aria-expanded={expanded} aria-controls={detailsId} onClick={() => setExpandedHour((current) => current === hour.time ? null : hour.time)}>
+    <article className="view-card weather-hour-strip-card">
+      <div className="panel-heading"><div><div className="section-kicker">POR HORAS · {selectedDay ? `${selectedDay.day} · ${formatDisplayDate(selectedDay.date)}` : 'SIN DATOS'}</div><h3>Previsión horaria</h3></div></div>
+      {hours.length ? <div className="weather-hour-strip" ref={hourlyStripRef} aria-label={`Tira horaria para ${selectedDay?.day ?? 'el día seleccionado'}`}>
+        {hours.map((hour, index) => {
+          const active = inspectedHourIndex === index
+          return <button
+            className={`weather-hour-strip-item${active ? ' weather-hour-strip-active' : ''}`}
+            type="button"
+            key={hour.time}
+            data-hour-index={index}
+            aria-pressed={active}
+            onClick={() => setInspectedHourIndex(index)}
+          >
             <time dateTime={hour.time}>{formatHour(hour.time)}</time>
-            <strong className="weather-hour-temperature">{formatWeatherMeasure(hour.temperature, '°C')}</strong>
-            <WeatherConditionIcon code={hour.code} size={18}/>
-            <ChevronDown size={14} aria-hidden="true"/>
+            <WeatherConditionIcon code={hour.code} size={23}/>
+            {(hour.rainProbability ?? 0) > 0 && <span className="weather-hour-rain"><Droplets size={10}/>{hour.rainProbability!.toFixed(0)}%</span>}
+            <strong>{hour.temperature === null ? '—' : `${hour.temperature.toFixed(1).replace('.', ',')}°`}</strong>
           </button>
-          <div className="weather-hour-details" id={detailsId} hidden={!expanded}>
-            <span><small>Prob. lluvia</small><b>{hour.rainProbability === null ? '—' : `${hour.rainProbability.toFixed(0)}%`}</b></span>
-            <span><small>Precipitación</small><b>{formatWeatherMeasure(hour.rain, 'mm')}</b></span>
-            <span><small>Humedad</small><b>{formatWeatherMeasure(hour.humidity, '%', 0)}</b></span>
-            <span><small>Viento</small><b>{formatWeatherMeasure(hour.wind, 'km/h')}</b></span>
-          </div>
-        </article>
-      })}</div> : <div className="empty-state">{loading ? 'Cargando previsión horaria…' : 'Sin datos horarios para el día seleccionado.'}</div>}
+        })}
+      </div> : <div className="empty-state">{loading ? 'Cargando previsión horaria…' : 'Sin datos horarios para el día seleccionado.'}</div>}
     </article>
+
+    {conditionsOpen && selectedDay && <div className="weather-conditions-overlay" role="dialog" aria-modal="true" aria-label="Condiciones del día">
+      <article className="weather-conditions-panel">
+        <div className="conditions-header">
+          <button className="conditions-close" type="button" aria-label="Cerrar Condiciones" onClick={() => setConditionsOpen(false)}>×</button>
+          <h3>Condiciones</h3>
+        </div>
+
+        <div className="conditions-week" role="group" aria-label="Selector semanal de Condiciones">
+          {days.map((day, index) => {
+            const active = day.date === selectedDay.date
+            const dateNumber = Number(day.date.slice(-2))
+            const weekdayLetter = day.day.replace('.', '').charAt(0).toUpperCase()
+            return <button
+              type="button"
+              className={active ? 'conditions-day-active' : ''}
+              aria-pressed={active}
+              key={day.date}
+              onClick={() => { setSelectedDate(day.date); setInspectedHourIndex(null) }}
+            >
+              <small>{index === 0 ? 'X' : weekdayLetter}</small>
+              <strong>{dateNumber}</strong>
+            </button>
+          })}
+        </div>
+        <div className="conditions-full-date">{new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${selectedDay.date}T12:00:00Z`))}</div>
+
+        <div className="conditions-temperature-header">
+          <div className="conditions-temperature-main">
+            {(() => {
+              const headline = temperatureMode === 'apparent'
+                ? (current?.apparentTemperature ?? selectedDay.temperatureMax)
+                : (current?.temperature ?? selectedDay.temperatureMax)
+              return <strong>{headline === null || headline === undefined ? '—' : `${Math.round(headline)}°`}</strong>
+            })()}
+            <WeatherConditionIcon code={selectedDay.code} size={38}/>
+          </div>
+          <div className="conditions-range">
+            <span>Máx. {formatWeatherMeasure(conditionMaximum, '°C', 0).replace(' 0', '')}</span>
+            <span>Mín. {formatWeatherMeasure(conditionMinimum, '°C', 0).replace(' 0', '')}</span>
+          </div>
+          <label className="conditions-metric-select">
+            <span>Métrica</span>
+            <select value={conditionMetric} onChange={(event) => setConditionMetric(event.target.value as typeof conditionMetric)}>
+              <option value="temperature">Temperatura</option>
+              <option value="precipitation">Precipitación</option>
+              <option value="wind">Viento</option>
+              <option value="et0">ET0</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="conditions-chart" role="slider" tabIndex={0} aria-label="Gráfica detallada de Condiciones"
+          onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); scrubToPointer(event) }}
+          onPointerMove={(event) => { if (event.pointerType === 'mouse' || event.buttons === 1) scrubToPointer(event) }}
+          onTouchStart={(event) => {
+            const touch = event.touches[0]
+            if (!touch) return
+            const bounds = event.currentTarget.getBoundingClientRect()
+            const ratio = Math.min(1, Math.max(0, (touch.clientX - bounds.left) / bounds.width))
+            setInspectedHourIndex(Math.round(ratio * (hours.length - 1)))
+          }}
+          onTouchMove={(event) => {
+            const touch = event.touches[0]
+            if (!touch) return
+            const bounds = event.currentTarget.getBoundingClientRect()
+            const ratio = Math.min(1, Math.max(0, (touch.clientX - bounds.left) / bounds.width))
+            setInspectedHourIndex(Math.round(ratio * (hours.length - 1)))
+          }}
+        >
+          {hours.length ? (() => {
+            const left = 54
+            const right = 946
+            const top = 58
+            const bottom = 280
+            const width = 1000
+            const height = 370
+            const values = conditionMetric === 'precipitation'
+              ? hours.map((hour) => hour.rain).filter((value): value is number => value !== null)
+              : conditionMetric === 'wind'
+                ? hours.map((hour) => hour.wind).filter((value): value is number => value !== null)
+                : conditionMetric === 'et0'
+                  ? hours.map(() => selectedDay.evapotranspiration).filter((value): value is number => value !== null)
+                  : conditionValues.filter((value): value is number => value !== null)
+            const minimum = values.length ? Math.min(...values) - 3 : 0
+            const maximum = values.length ? Math.max(...values) + 3 : 24
+            const range = Math.max(1, maximum - minimum)
+            const points = hours.map((hour, index) => {
+              const x = hours.length <= 1 ? left : left + (index / (hours.length - 1)) * (right - left)
+              const value = conditionMetric === 'precipitation'
+                ? (hour.rain ?? minimum)
+                : conditionMetric === 'wind'
+                  ? (hour.wind ?? minimum)
+                  : conditionMetric === 'et0'
+                    ? (selectedDay.evapotranspiration ?? minimum)
+                    : (conditionValues[index] ?? minimum)
+              const y = bottom - ((value - minimum) / range) * (bottom - top)
+              return { x, y }
+            })
+            const linePath = smoothChartPath(points)
+            const areaPath = points.length ? `${linePath} L ${points.at(-1)!.x} ${bottom} L ${points[0].x} ${bottom} Z` : ''
+            const maxIndex = conditionValues.indexOf(conditionMaximum ?? -Infinity)
+            const minIndex = conditionValues.indexOf(conditionMinimum ?? Infinity)
+            const currentIndex = Math.max(0, hours.findIndex((hour) => hour.time >= (current?.time ?? hours[0].time)))
+            const inspectedPoint = inspectedHourIndex !== null ? points[inspectedHourIndex] : null
+            return <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="conditionsTempFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#60aee8" stopOpacity="0.32"/>
+                  <stop offset="100%" stopColor="#60aee8" stopOpacity="0"/>
+                </linearGradient>
+              </defs>
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((index) => {
+                const y = top + (index / 8) * (bottom - top)
+                const temperature = Math.round(maximum - (index / 8) * (maximum - minimum))
+                return <g key={index}><line x1={left} x2={right} y1={y} y2={y} stroke="rgba(255,255,255,.09)" strokeDasharray="4 8"/><text x="8" y={y + 4} fill="#91a5af" fontSize="11">{temperature}°</text></g>
+              })}
+              {[0, 6, 12, 18, 23].map((hourIndex) => {
+                const point = points[Math.min(hourIndex, points.length - 1)]
+                return point ? <g key={hourIndex}><line x1={point.x} x2={point.x} y1={top} y2={bottom} stroke="rgba(255,255,255,.045)"/><text x={point.x} y="336" fill="#91a5af" fontSize="12" textAnchor="middle">{String(hourIndex).padStart(2, '0')}</text></g> : null
+              })}
+              {points.slice(0, currentIndex).map((point, index) => {
+                const next = points[index + 1]
+                return next ? <line key={index} x1={point.x} x2={next.x} y1={point.y} y2={next.y} stroke="#91a5af" strokeWidth="3" strokeDasharray="5 7"/> : null
+              })}
+              {areaPath && <path d={areaPath} fill="url(#conditionsTempFill)"/>}
+              {linePath && <path d={linePath} fill="none" stroke="#69b8ec" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>}
+              {points.map((point, index) => <g key={hours[index].time}><circle cx={point.x} cy={top - 18} r="1"/><text x={point.x} y={top - 30} fill="#9fb3bd" fontSize="10" textAnchor="middle">{formatHour(hours[index].time).slice(0, 2)}</text></g>)}
+              {minIndex >= 0 && points[minIndex] && <g><rect x={points[minIndex].x - 25} y={points[minIndex].y - 42} width="50" height="24" rx="12" fill="#1b2d39" stroke="rgba(255,255,255,.12)"/><text x={points[minIndex].x} y={points[minIndex].y - 26} fill="#a9d9ef" fontSize="11" textAnchor="middle">Mín. {conditionMinimum?.toFixed(0)}°</text></g>}
+              {maxIndex >= 0 && points[maxIndex] && <g><rect x={points[maxIndex].x - 25} y={points[maxIndex].y - 42} width="50" height="24" rx="12" fill="#1b2d39" stroke="rgba(255,255,255,.12)"/><text x={points[maxIndex].x} y={points[maxIndex].y - 26} fill="#ffd18a" fontSize="11" textAnchor="middle">Máx. {conditionMaximum?.toFixed(0)}°</text></g>}
+              {inspectedPoint && <g><line x1={inspectedPoint.x} x2={inspectedPoint.x} y1={top - 4} y2={bottom} stroke="#eef7fb" strokeWidth="2" strokeOpacity="0.78"/><circle cx={inspectedPoint.x} cy={inspectedPoint.y} r="9" fill="#eef7fb" opacity="0.16"/><circle cx={inspectedPoint.x} cy={inspectedPoint.y} r="5" fill="#f8fbfd" stroke="#69b8ec" strokeWidth="3"/></g>}
+            </svg>
+          })() : <div className="empty-state">Sin datos horarios.</div>}
+        </div>
+
+        <div className="conditions-temperature-toggle" role="group" aria-label="Tipo de temperatura">
+          <button type="button" className={temperatureMode === 'real' ? 'active' : ''} aria-pressed={temperatureMode === 'real'} onClick={() => setTemperatureMode('real')}>Real</button>
+          <button type="button" className={temperatureMode === 'apparent' ? 'active' : ''} aria-pressed={temperatureMode === 'apparent'} onClick={() => setTemperatureMode('apparent')}>Sensación</button>
+        </div>
+        <p className="conditions-temperature-description">{temperatureMode === 'real' ? 'La temperatura real.' : 'La sensación térmica.'}</p>
+
+        {inspectedHourIndex !== null && hours[inspectedHourIndex] && <div className="conditions-scrub-value">
+          <WeatherConditionIcon code={hours[inspectedHourIndex].code} size={22}/>
+          <strong>{formatHour(hours[inspectedHourIndex].time)} · {temperatureMode === 'apparent' ? (hours[inspectedHourIndex].apparentTemperature ?? hours[inspectedHourIndex].temperature)?.toFixed(1).replace('.', ',') : hours[inspectedHourIndex].temperature?.toFixed(1).replace('.', ',')}°</strong>
+          <span>lluvia {formatWeatherMeasure(hours[inspectedHourIndex].rain, 'mm')} · viento {formatWeatherMeasure(hours[inspectedHourIndex].wind, 'km/h')}</span>
+        </div>}
+
+        <div className="conditions-bottom-grid">
+          <article className="conditions-rain-card">
+            <div className="section-kicker">PROBABILIDAD DE PRECIPITACIÓN</div>
+            <div><strong>{selectedDay.rainProbability === null ? '—' : `${selectedDay.rainProbability.toFixed(0)}%`}</strong><span>{formatWeatherMeasure(selectedDay.rain, 'mm')} previstas</span></div>
+            <div className="conditions-rain-bars">
+              {hours.map((hour, index) => <i key={hour.time} style={{ height: `${Math.max(8, hour.rainProbability ?? 0)}%` }} className={index === inspectedHourIndex ? 'active' : ''}/>)}
+            </div>
+          </article>
+          <article className="conditions-agronomy-card">
+            <div className="section-kicker">INDICADORES Y RIEGO</div>
+            <div className="conditions-agronomy-row"><span>Estrés hídrico</span><strong className={stress ? 'indicator-alert' : ''}>{moisture === undefined && tension === undefined ? 'Sin datos' : stress ? 'Riesgo alto' : 'Riesgo bajo'}</strong></div>
+            <div className="conditions-agronomy-row"><span>Helada / calor</span><strong className={frost || heat ? 'indicator-alert' : ''}>{frost ? 'Riesgo de helada' : heat ? 'Riesgo de calor' : 'Sin riesgo previsto'}</strong></div>
+            <div className="conditions-agronomy-row"><span>Ventana</span><strong>{treatmentHour ? formatHour(treatmentHour.time) : 'Sin ventana clara'}</strong></div>
+            <p><strong>Orientación de riego</strong>{irrigationGuidance}</p>
+            <small>VWC {moisture === undefined ? 'sin lectura' : `${moisture.toFixed(1)}%`} · umbral {threshold}% · ET₀ {formatWeatherMeasure(selectedDay.evapotranspiration, 'mm')} · Máx. {formatWeatherMeasure(selectedDay.temperatureMax, '°C')}</small>
+          </article>
+        </div>
+      </article>
+    </div>}
 
   </section>
 }

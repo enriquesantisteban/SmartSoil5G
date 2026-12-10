@@ -22,7 +22,7 @@ export type WeatherForecast = {
   timezone?: string | null
   updatedAt?: string
   current?: { time: string; temperature: number | null; apparentTemperature: number | null; humidity: number | null; precipitation: number | null; wind: number | null; code: number | null }
-  hourly?: Array<{ time: string; temperature: number | null; humidity: number | null; rainProbability: number | null; rain: number | null; rainOnly: number | null; showers: number | null; wind: number | null; code: number | null }>
+  hourly?: Array<{ time: string; temperature: number | null; apparentTemperature?: number | null; isDay?: boolean; humidity: number | null; rainProbability: number | null; rain: number | null; rainOnly: number | null; showers: number | null; wind: number | null; code: number | null }>
   detailedDays?: Array<{ date: string; day: string; temperatureMax: number | null; temperatureMin: number | null; rainProbability: number | null; rain: number | null; rainOnly: number | null; windMax: number | null; evapotranspiration: number | null; code: number | null }>
 }
 

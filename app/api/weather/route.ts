@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     latitude: String(latitude),
     longitude: String(longitude),
     current: 'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,wind_speed_10m,weather_code',
-    hourly: 'temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,rain,showers,wind_speed_10m,weather_code',
+    hourly: 'temperature_2m,apparent_temperature,is_day,relative_humidity_2m,precipitation_probability,precipitation,rain,showers,wind_speed_10m,weather_code',
     daily: 'precipitation_sum,rain_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,weather_code,et0_fao_evapotranspiration',
     forecast_days: '7',
     timezone: 'auto',
@@ -89,17 +89,22 @@ export async function GET(request: Request) {
       evapotranspiration: readOpenMeteoNumber(daily.et0_fao_evapotranspiration, index),
       code: readOpenMeteoNumber(daily.weather_code, index),
     }))
-    const hourlyForecast = Array.isArray(hourly?.time) ? hourly.time.map((time: string, index: number) => ({
-      time,
-      temperature: readOpenMeteoNumber(hourly.temperature_2m, index),
-      humidity: readOpenMeteoNumber(hourly.relative_humidity_2m, index),
-      rainProbability: readOpenMeteoNumber(hourly.precipitation_probability, index),
-      rain: readOpenMeteoNumber(hourly.precipitation, index),
-      rainOnly: readOpenMeteoNumber(hourly.rain, index),
-      showers: readOpenMeteoNumber(hourly.showers, index),
-      wind: readOpenMeteoNumber(hourly.wind_speed_10m, index),
-      code: readOpenMeteoNumber(hourly.weather_code, index),
-    })) : []
+    const hourlyForecast = Array.isArray(hourly?.time) ? hourly.time.map((time: string, index: number) => {
+      const isDay = readOpenMeteoNumber(hourly.is_day, index)
+      return {
+        time,
+        temperature: readOpenMeteoNumber(hourly.temperature_2m, index),
+        apparentTemperature: readOpenMeteoNumber(hourly.apparent_temperature, index),
+        isDay: isDay === null ? undefined : isDay === 1,
+        humidity: readOpenMeteoNumber(hourly.relative_humidity_2m, index),
+        rainProbability: readOpenMeteoNumber(hourly.precipitation_probability, index),
+        rain: readOpenMeteoNumber(hourly.precipitation, index),
+        rainOnly: readOpenMeteoNumber(hourly.rain, index),
+        showers: readOpenMeteoNumber(hourly.showers, index),
+        wind: readOpenMeteoNumber(hourly.wind_speed_10m, index),
+        code: readOpenMeteoNumber(hourly.weather_code, index),
+      }
+    }) : []
 
     return NextResponse.json({
       source: 'open-meteo', days: forecast, detailedDays, hourly: hourlyForecast,
