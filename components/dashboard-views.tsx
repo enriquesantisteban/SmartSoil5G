@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, TouchEvent as ReactTouchEvent } from 'react'
 import useSWR from 'swr'
 import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
-import { AlertTriangle, Check, CheckCircle2, ChevronDown, Clock3, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Download, Droplets, ExternalLink, MapPin, Moon, Printer, Radio, RefreshCw, Sun, Thermometer, Wind, Zap } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, Clock3, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Download, Droplets, ExternalLink, MapPin, Moon, Printer, Radio, RefreshCw, Sun, Thermometer, Wind, X, Zap } from 'lucide-react'
 import type { AiForecastResult } from '@/lib/ai-forecast'
 import { formatCompactDisplayDate, formatDisplayDate } from '@/lib/date-format'
 import { useNarrowViewport } from '@/lib/use-narrow-viewport'
@@ -208,7 +208,15 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
   const days = forecast.detailedDays ?? []
   const selectedDay = days.find((day) => day.date === selectedDate) ?? days[0]
   const today = days[0]
-  const initialHours = today ? (forecast.hourly ?? []).filter((hour) => hour.time.slice(0, 10) === today.date) : []
+  const allHours = forecast.hourly ?? []
+  const currentForecastTime = forecast.current?.time
+  const currentHourIndex = currentForecastTime
+    ? allHours.reduce((lastIndex, hour, index) => hour.time <= currentForecastTime ? index : lastIndex, -1)
+    : -1
+  const immediateStartIndex = currentHourIndex >= 0
+    ? currentHourIndex
+    : allHours.findIndex((hour) => hour.time.slice(0, 10) === today?.date)
+  const initialHours = immediateStartIndex >= 0 ? allHours.slice(immediateStartIndex, immediateStartIndex + 25) : []
   const hours = selectedDay ? (forecast.hourly ?? []).filter((hour) => hour.time.slice(0, 10) === selectedDay.date) : []
   const timezone = forecast.timezone ?? 'Europe/Madrid'
   const threshold = getCropMoistureThreshold(probe.crop, forecast)
@@ -250,6 +258,18 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
     return () => document.removeEventListener('keydown', close)
   }, [conditionsOpen])
 
+  useEffect(() => {
+    if (!conditionsOpen) return
+    const bodyOverflow = document.body.style.overflow
+    const rootOverflow = document.documentElement.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = bodyOverflow
+      document.documentElement.style.overflow = rootOverflow
+    }
+  }, [conditionsOpen])
+
   const weeklyMinimum = days.reduce((minimum, day) =>
     day.temperatureMin !== null ? Math.min(minimum, day.temperatureMin) : minimum, 50)
   const weeklyMaximum = days.reduce((maximum, day) =>
@@ -274,9 +294,7 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
   const modeMinimum = modeTemperatures.length ? Math.min(...modeTemperatures) : null
   const modeMaximum = modeTemperatures.length ? Math.max(...modeTemperatures) : null
   const scrubbedHour = scrubIndex !== null ? hours[scrubIndex] : null
-  const currentTime = forecast.current?.time
-  const currentHour = currentTime ? Number(currentTime.slice(11, 13)) : null
-  const nowSlot = currentHour === null || Number.isNaN(currentHour) ? null : Math.floor(currentHour / 2) * 2
+  const currentTime = currentForecastTime
 
   const scrubChart = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!hours.length) return
@@ -381,17 +399,17 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
     {initialHours.length > 0 && <article className="apple-hour-strip-card">
       <div className="panel-heading"><div><div className="section-kicker">HOY · POR HORAS</div><h3>Previsión inmediata</h3></div></div>
       <div className="apple-hour-strip" ref={hourlyStripRef}>
-        {HOURLY_ICON_SLOTS.map((slot) => {
-          const index = getHourIndexForSlot(initialHours, slot)
-          const hour = initialHours[index]
-          if (!hour) return null
+        {initialHours.map((hour, index) => {
+          const date = hour.time.slice(0, 10)
+          const dayHours = allHours.filter((item) => item.time.slice(0, 10) === date)
+          const selectedHourIndex = dayHours.findIndex((item) => item.time === hour.time)
           return <button
             type="button"
-            key={slot}
-            onClick={() => { setSelectedDate(today?.date ?? null); setConditionsOpen(true); setScrubIndex(index) }}
-            aria-label={`Abrir Condiciones a las ${String(slot).padStart(2, '0')}:00`}
+            key={hour.time}
+            onClick={() => { setSelectedDate(date); setConditionsOpen(true); setScrubIndex(selectedHourIndex) }}
+            aria-label={`Abrir Condiciones ${index === 0 ? 'ahora' : `a las ${formatHour(hour.time)}`}`}
           >
-            <time>{slot === nowSlot ? 'Ahora' : String(slot).padStart(2, '0')}</time>
+            <time>{index === 0 ? 'Ahora' : formatHour(hour.time).slice(0, 2)}</time>
             <HourlyWeatherIcon hour={hour} size={18}/>
             <strong>{hour.temperature == null ? '—' : `${hour.temperature.toFixed(0)}°`}</strong>
           </button>
@@ -447,7 +465,7 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
     {conditionsOpen && selectedDay && <div className="apple-conditions-overlay" role="dialog" aria-modal="true" aria-label="Condiciones del día">
       <article className="apple-conditions-panel">
         <header className="apple-conditions-header">
-          <button type="button" aria-label="Cerrar Condiciones" onClick={() => setConditionsOpen(false)}>×</button>
+          <button type="button" aria-label="Cerrar Condiciones" onClick={() => setConditionsOpen(false)}><X size={20} aria-hidden="true"/></button>
           <h3>Condiciones</h3>
         </header>
 
@@ -544,26 +562,34 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
               const index = modeValues.indexOf(modeMinimum)
               const point = chartPoints[Math.max(0, index)]
               if (!point) return null
-              const labelX = Math.min(chartRight - 72, Math.max(chartLeft, point.x - 36))
-              const labelY = Math.min(chartBottom - 24, Math.max(chartTop, point.y + 13))
+              const labelWidth = 156
+              const labelHeight = 42
+              const labelX = Math.min(chartRight - labelWidth, Math.max(chartLeft, point.x - labelWidth / 2))
+              const labelY = point.y + 14 + labelHeight <= chartBottom
+                ? point.y + 14
+                : Math.max(chartTop, point.y - labelHeight - 14)
               return <g className="apple-chart-extreme apple-chart-min" key="temperature-min">
-                <line x1={point.x} y1={point.y + 5} x2={point.x} y2={labelY} />
-                <circle cx={point.x} cy={point.y} r="5" />
-                <rect x={labelX} y={labelY} width="72" height="22" rx="11"/>
-                <text x={labelX + 36} y={labelY + 15} textAnchor="middle">Mín. {modeMinimum.toFixed(0)}°</text>
+                <line x1={point.x} y1={point.y + 7} x2={point.x} y2={labelY > point.y ? labelY : labelY + labelHeight} />
+                <circle cx={point.x} cy={point.y} r="8" />
+                <rect x={labelX} y={labelY} width={labelWidth} height={labelHeight} rx="21"/>
+                <text x={labelX + labelWidth / 2} y={labelY + 27} textAnchor="middle">Mín. {modeMinimum.toFixed(0)}°</text>
               </g>
             })()}
             {modeMaximum !== null && chartPoints.length > 0 && (() => {
               const index = modeValues.indexOf(modeMaximum)
               const point = chartPoints[Math.max(0, index)]
               if (!point) return null
-              const labelX = Math.min(chartRight - 72, Math.max(chartLeft, point.x - 36))
-              const labelY = Math.min(chartBottom - 24, Math.max(chartTop, point.y - 35))
+              const labelWidth = 156
+              const labelHeight = 42
+              const labelX = Math.min(chartRight - labelWidth, Math.max(chartLeft, point.x - labelWidth / 2))
+              const labelY = point.y - labelHeight - 14 >= chartTop
+                ? point.y - labelHeight - 14
+                : Math.min(chartBottom - labelHeight, point.y + 14)
               return <g className="apple-chart-extreme apple-chart-max" key="temperature-max">
-                <line x1={point.x} y1={point.y - 5} x2={point.x} y2={labelY + 22} />
-                <circle cx={point.x} cy={point.y} r="5" />
-                <rect x={labelX} y={labelY} width="72" height="22" rx="11"/>
-                <text x={labelX + 36} y={labelY + 15} textAnchor="middle">Máx. {modeMaximum.toFixed(0)}°</text>
+                <line x1={point.x} y1={point.y - 7} x2={point.x} y2={labelY < point.y ? labelY + labelHeight : labelY} />
+                <circle cx={point.x} cy={point.y} r="8" />
+                <rect x={labelX} y={labelY} width={labelWidth} height={labelHeight} rx="21"/>
+                <text x={labelX + labelWidth / 2} y={labelY + 27} textAnchor="middle">Máx. {modeMaximum.toFixed(0)}°</text>
               </g>
             })()}
             {scrubPoint && <g><line x1={scrubPoint.x} x2={scrubPoint.x} y1={chartTop} y2={chartBottom} stroke="#f2f8fb" strokeWidth="2" strokeOpacity=".82"/><circle cx={scrubPoint.x} cy={scrubPoint.y} r="9" fill="#eef7fb" opacity=".16"/><circle cx={scrubPoint.x} cy={scrubPoint.y} r="5" fill="#fff" stroke="#66b8ea" strokeWidth="3"/></g>}

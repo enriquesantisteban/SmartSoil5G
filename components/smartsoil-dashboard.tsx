@@ -1,6 +1,7 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import type { TouchEvent as ReactTouchEvent } from 'react'
 import useSWR from 'swr'
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Activity, AlertTriangle, Bell, Check, ChevronDown, Cloud, CloudRain, Droplets, Leaf, MapPin, Menu, MoreHorizontal, Radio, Thermometer, Wind, Zap, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -97,10 +98,28 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
   const [historyOffset, setHistoryOffset] = useState(0)
   const [weatherRefreshError, setWeatherRefreshError] = useState<string | null>(null)
   const [weatherManuallyRefreshing, setWeatherManuallyRefreshing] = useState(false)
+  const mobileTouchStart = useRef<{ x: number; y: number } | null>(null)
   const navigateToView = (view: typeof activeView) => {
     setActiveView(view)
     setMobileNav(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  const handleMobileTouchStart = (event: ReactTouchEvent<HTMLElement>) => {
+    if (!isNarrowViewport) return
+    const touch = event.changedTouches[0]
+    if (!touch || (!mobileNav && touch.clientX > 24)) return
+    mobileTouchStart.current = { x: touch.clientX, y: touch.clientY }
+  }
+  const handleMobileTouchEnd = (event: ReactTouchEvent<HTMLElement>) => {
+    const start = mobileTouchStart.current
+    mobileTouchStart.current = null
+    const touch = event.changedTouches[0]
+    if (!isNarrowViewport || !start || !touch) return
+    const deltaX = touch.clientX - start.x
+    const deltaY = touch.clientY - start.y
+    if (Math.abs(deltaX) < 56 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return
+    if (deltaX > 0 && !mobileNav && start.x <= 24) setMobileNav(true)
+    if (deltaX < 0 && mobileNav) setMobileNav(false)
   }
   const selectedProbe = probeOptions.find((probe) => probe.id === selectedProbeId) ?? probeOptions[0]
   const farmOptions = [...new Set(probeOptions.map((probe) => probe.farm))]
@@ -364,7 +383,7 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
     setCompareEnabled(true)
   }
 
-  return <main className="app-shell">
+  return <main className="app-shell" onTouchStart={handleMobileTouchStart} onTouchEnd={handleMobileTouchEnd} onTouchCancel={() => { mobileTouchStart.current = null }}>
     <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
       <a className="brand" href="#inicio" aria-label="SmartSoil inicio"><span className="brand-mark"><Leaf size={20} fill="currentColor" /></span><span>smartsoil<span className="brand-five">5G</span><small>PRECISION AGRICULTURE</small></span></a>
       <label className="farm-switch"><span className="farm-switch-icon"><MapPin size={16} /></span><span className="farm-switch-field"><small>FINCA ACTIVA</small><select aria-label="Finca activa" value={selectedProbe.farm} onChange={(event) => { const firstProbeInFarm = probeOptions.find((probe) => probe.farm === event.target.value); if (firstProbeInFarm) setSelectedProbeId(firstProbeInFarm.id) }}>{farmOptions.map((farm) => <option key={farm} value={farm}>{farm}</option>)}</select></span><ChevronDown size={15} /></label>
