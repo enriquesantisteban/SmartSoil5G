@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, TouchEvent as ReactTouchEvent } from 'react'
 import useSWR from 'swr'
-import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock3, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Download, Droplets, ExternalLink, MapPin, Moon, Printer, Radio, RefreshCw, Sun, Thermometer, Wind, X, Zap } from 'lucide-react'
 import type { AiForecastResult } from '@/lib/ai-forecast'
 import { formatCompactDisplayDate, formatDisplayDate } from '@/lib/date-format'
 import { useNarrowViewport } from '@/lib/use-narrow-viewport'
 import { getCropMoistureThreshold, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot, type HydroBallProbe, type WeatherDay, type WeatherForecast } from '@/lib/smartsoil-data'
+import type { ReportHistoryRow, ReportMetricSummary, ReportParcelRow } from '@/lib/report-export'
 
 type ProbeSnapshot = { probe: HydroBallProbe; snapshot: DenodlSnapshot }
 type MetricAggregate = { average: number; min: number; max: number; count: number } | null
@@ -334,9 +335,9 @@ export function IrrigationPlanView({ probe, snapshot, forecast, agronomy, recomm
               </div>
             </article>
           })}
-        </div> : <div className="empty-state">No hay previsión meteorológica para generar un calendario de turnos.</div>}
+        </div> : <div className="empty-state"><strong>El calendario todavía no está disponible</strong><span>Hace falta una previsión meteorológica para esta ubicación. Comprueba la vista Tiempo y vuelve a consultar el plan.</span></div>}
     </article>
-    <article className="view-card advice-list-card"><div className="section-kicker">POR QUÉ SE RECOMIENDA</div>{agronomy && <div className="advice-line"><strong>Balance histórico del suelo<small>{agronomy.training.moistureReadings.toLocaleString('es-ES')} lecturas · {agronomy.training.detectedIrrigationEvents} recuperaciones bruscas detectadas</small></strong><p>El modelo ha calibrado una respuesta aproximada de {agronomy.training.rainResponsePerMm.toFixed(2)} puntos VWC/mm de lluvia y una sensibilidad de {agronomy.training.et0Sensitivity.toFixed(2)} puntos VWC/mm ET₀, usando {agronomy.training.weatherDays.toLocaleString('es-ES')} días con datos meteorológicos históricos asociados.</p></div>}{recommendations.slice(0, 2).map((item) => <div className="advice-line" key={item.title}><strong>{item.title}<small>{item.tag}</small></strong><p>{item.text}</p></div>)}</article>
+    <details className="view-card advice-list-card advice-details"><summary><span>Por qué se recomienda</span><ChevronDown size={16} aria-hidden="true"/></summary><div className="advice-details-content">{agronomy && <div className="advice-line"><strong>Balance histórico del suelo<small>{agronomy.training.moistureReadings.toLocaleString('es-ES')} lecturas · {agronomy.training.detectedIrrigationEvents} recuperaciones bruscas detectadas</small></strong><p>El modelo ha calibrado una respuesta aproximada de {agronomy.training.rainResponsePerMm.toFixed(2)} puntos VWC/mm de lluvia y una sensibilidad de {agronomy.training.et0Sensitivity.toFixed(2)} puntos VWC/mm ET₀, usando {agronomy.training.weatherDays.toLocaleString('es-ES')} días con datos meteorológicos históricos asociados.</p></div>}{recommendations.slice(0, 2).map((item) => <div className="advice-line" key={item.title}><strong>{item.title}<small>{item.tag}</small></strong><p>{item.text}</p></div>)}</div></details>
     {moisture === undefined && <p className="view-note">El turno es una referencia meteorológica. Comprueba el sensor antes de ejecutar riegos: no hay lectura reciente de humedad.</p>}
   </section>
 }
@@ -447,23 +448,25 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
   const modeTemperatures = modeValues.filter((value): value is number => value !== null)
   const modeMinimum = modeTemperatures.length ? Math.min(...modeTemperatures) : null
   const modeMaximum = modeTemperatures.length ? Math.max(...modeTemperatures) : null
-  const scrubbedHour = scrubIndex !== null ? hours[scrubIndex] : null
+  const scrubbedHour = scrubIndex !== null ? hours[Math.round(scrubIndex)] : null
   const currentTime = currentForecastTime
 
   const scrubChart = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!hours.length) return
     const bounds = event.currentTarget.getBoundingClientRect()
     if (!bounds.width) return
-    const ratio = Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width))
-    setScrubIndex(Math.round(ratio * (hours.length - 1)))
+    const viewX = ((event.clientX - bounds.left) / bounds.width) * 1000
+    const ratio = Math.min(1, Math.max(0, (viewX - chartLeft) / (chartRight - chartLeft)))
+    setScrubIndex(ratio * (hours.length - 1))
   }
 
   const scrubChartTouch = (event: ReactTouchEvent<HTMLDivElement>) => {
     const touch = event.touches[0]
     if (!touch || !hours.length) return
     const bounds = event.currentTarget.getBoundingClientRect()
-    const ratio = Math.min(1, Math.max(0, (touch.clientX - bounds.left) / bounds.width))
-    setScrubIndex(Math.round(ratio * (hours.length - 1)))
+    const viewX = ((touch.clientX - bounds.left) / bounds.width) * 1000
+    const ratio = Math.min(1, Math.max(0, (viewX - chartLeft) / (chartRight - chartLeft)))
+    setScrubIndex(ratio * (hours.length - 1))
   }
 
   const chartLeft = 52
@@ -486,7 +489,21 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
     : selectedDay && currentDay && selectedDay.date < currentDay
       ? hours.length - 1
       : -1
-  const scrubPoint = scrubIndex !== null ? chartPoints[scrubIndex] : null
+  const scrubFloor = scrubIndex === null ? 0 : Math.floor(scrubIndex)
+  const scrubCeil = Math.min(chartPoints.length - 1, scrubFloor + 1)
+  const scrubBlend = scrubIndex === null ? 0 : scrubIndex - scrubFloor
+  const scrubPoint = scrubIndex !== null && chartPoints[scrubFloor] && chartPoints[scrubCeil] ? {
+    x: chartPoints[scrubFloor].x + (chartPoints[scrubCeil].x - chartPoints[scrubFloor].x) * scrubBlend,
+    y: chartPoints[scrubFloor].y + (chartPoints[scrubCeil].y - chartPoints[scrubFloor].y) * scrubBlend,
+  } : null
+  const scrubbedTemperature = scrubIndex === null ? null : (() => {
+    const valueAt = (index: number) => temperatureMode === 'apparent'
+      ? hours[index]?.apparentTemperature ?? hours[index]?.temperature
+      : hours[index]?.temperature
+    const from = valueAt(scrubFloor)
+    const to = valueAt(scrubCeil)
+    return from == null ? to ?? null : to == null ? from : from + (to - from) * scrubBlend
+  })()
   const currentHourDecimal = currentTime && selectedDay?.date === currentDay
     ? Number(currentTime.slice(11, 13)) + Number(currentTime.slice(14, 16)) / 60
     : null
@@ -680,13 +697,14 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
         {scrubbedHour && <div className="apple-scrub-summary">
           <strong>{formatHour(scrubbedHour.time)}</strong>
           <WeatherConditionIcon code={scrubbedHour.code} size={24}/>
-          <span>{(temperatureMode === 'apparent' ? scrubbedHour.apparentTemperature ?? scrubbedHour.temperature : scrubbedHour.temperature)?.toFixed(1).replace('.', ',')}°</span>
+          <span>{scrubbedTemperature?.toFixed(1).replace('.', ',')}°</span>
           <span>lluvia {formatWeatherMeasure(scrubbedHour.rain, 'mm')}</span>
           <span>viento {formatWeatherMeasure(scrubbedHour.wind, 'km/h')}</span>
         </div>}
 
         <div
           className="apple-condition-chart"
+          style={{ touchAction: 'pan-y' }}
           role="slider"
           tabIndex={0}
           aria-label="Gráfica horaria de temperatura"
@@ -766,7 +784,7 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
             <div className="section-kicker">PROBABILIDAD DE PRECIPITACIÓN</div>
             <div><strong>{selectedDay.rainProbability == null ? '—' : `${selectedDay.rainProbability.toFixed(0)}%`}</strong><span>{selectedDay.rain?.toFixed(1) ?? '—'} mm previstas</span></div>
             <div className="apple-rain-bars">
-              {hours.map((hour, index) => <i key={hour.time} className={scrubIndex === index ? 'active' : ''} style={{ height: `${Math.max(5, hour.rainProbability ?? 0)}%` }}/>)}
+              {hours.map((hour, index) => <i key={hour.time} className={scrubIndex !== null && Math.round(scrubIndex) === index ? 'active' : ''} style={{ height: `${Math.max(5, hour.rainProbability ?? 0)}%` }}/>)}
             </div>
           </article>
           <article className="apple-modal-agronomy">
@@ -856,7 +874,7 @@ export function LegacyWeatherView({ forecast, loading, validating, error, manual
     ? `${chartLinePath} L ${chartPoints[chartPoints.length - 1].x} ${chartBottom} L ${chartPoints[0].x} ${chartBottom} Z`
     : ''
   const maxHourlyRain = Math.max(1, ...hours.map((hour) => hour.rain ?? 0))
-  const inspectedHour = inspectedHourIndex !== null ? hours[inspectedHourIndex] : undefined
+  const inspectedHour = inspectedHourIndex !== null ? hours[Math.round(inspectedHourIndex)] : undefined
 
   const scrubToPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!hours.length) return
@@ -865,7 +883,7 @@ export function LegacyWeatherView({ forecast, loading, validating, error, manual
     const viewX = ((event.clientX - bounds.left) / bounds.width) * chartWidth
     const clampedX = Math.min(chartRight, Math.max(chartLeft, viewX))
     const ratio = (clampedX - chartLeft) / (chartRight - chartLeft)
-    setInspectedHourIndex(Math.round(ratio * (hours.length - 1)))
+    setInspectedHourIndex(ratio * (hours.length - 1))
   }
 
   const conditionValues = hours.map((hour) => temperatureMode === 'apparent'
@@ -874,6 +892,22 @@ export function LegacyWeatherView({ forecast, loading, validating, error, manual
   const conditionTemperatures = conditionValues.filter((value): value is number => value !== null)
   const conditionMinimum = conditionTemperatures.length ? Math.min(...conditionTemperatures) : null
   const conditionMaximum = conditionTemperatures.length ? Math.max(...conditionTemperatures) : null
+  const scrubFloor = inspectedHourIndex === null ? 0 : Math.floor(inspectedHourIndex)
+  const scrubCeil = Math.min(hours.length - 1, scrubFloor + 1)
+  const scrubBlend = inspectedHourIndex === null ? 0 : inspectedHourIndex - scrubFloor
+  const scrubInterpolate = (read: (hour: HourlyWeather) => number | null | undefined) => {
+    const from = hours[scrubFloor] ? read(hours[scrubFloor]) : null
+    const to = hours[scrubCeil] ? read(hours[scrubCeil]) : null
+    if (from == null) return to ?? null
+    if (to == null) return from
+    return from + (to - from) * scrubBlend
+  }
+  const scrubbedCondition = inspectedHourIndex === null || !hours.length ? null : {
+    time: new Date(new Date(hours[scrubFloor].time).getTime() + (new Date(hours[scrubCeil].time).getTime() - new Date(hours[scrubFloor].time).getTime()) * scrubBlend),
+    temperature: scrubInterpolate((hour) => temperatureMode === 'apparent' ? hour.apparentTemperature ?? hour.temperature : hour.temperature),
+    rain: scrubInterpolate((hour) => hour.rain),
+    wind: scrubInterpolate((hour) => hour.wind),
+  }
 
   useEffect(() => {
     if (!days.some((day) => day.date === selectedDate)) setSelectedDate(days[0]?.date ?? null)
@@ -1205,6 +1239,7 @@ export function LegacyWeatherView({ forecast, loading, validating, error, manual
         </div>
 
         <div className="conditions-chart" role="slider" tabIndex={0} aria-label="Gráfica detallada de Condiciones"
+          style={{ touchAction: 'pan-y' }}
           onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); scrubToPointer(event) }}
           onPointerMove={(event) => { if (event.pointerType === 'mouse' || event.buttons === 1) scrubToPointer(event) }}
           onTouchStart={(event) => {
@@ -1212,14 +1247,14 @@ export function LegacyWeatherView({ forecast, loading, validating, error, manual
             if (!touch) return
             const bounds = event.currentTarget.getBoundingClientRect()
             const ratio = Math.min(1, Math.max(0, (touch.clientX - bounds.left) / bounds.width))
-            setInspectedHourIndex(Math.round(ratio * (hours.length - 1)))
+            setInspectedHourIndex(ratio * (hours.length - 1))
           }}
           onTouchMove={(event) => {
             const touch = event.touches[0]
             if (!touch) return
             const bounds = event.currentTarget.getBoundingClientRect()
             const ratio = Math.min(1, Math.max(0, (touch.clientX - bounds.left) / bounds.width))
-            setInspectedHourIndex(Math.round(ratio * (hours.length - 1)))
+            setInspectedHourIndex(ratio * (hours.length - 1))
           }}
         >
           {hours.length ? (() => {
@@ -1256,7 +1291,14 @@ export function LegacyWeatherView({ forecast, loading, validating, error, manual
             const maxIndex = conditionValues.indexOf(conditionMaximum ?? -Infinity)
             const minIndex = conditionValues.indexOf(conditionMinimum ?? Infinity)
             const currentIndex = Math.max(0, hours.findIndex((hour) => hour.time >= (current?.time ?? hours[0].time)))
-            const inspectedPoint = inspectedHourIndex !== null ? points[inspectedHourIndex] : null
+            const activeIndex = inspectedHourIndex ?? -1
+            const lowerIndex = Math.max(0, Math.floor(activeIndex))
+            const upperIndex = Math.min(points.length - 1, Math.ceil(activeIndex))
+            const blend = activeIndex < 0 ? 0 : activeIndex - lowerIndex
+            const inspectedPoint = activeIndex >= 0 && points[lowerIndex] && points[upperIndex] ? {
+              x: points[lowerIndex].x + (points[upperIndex].x - points[lowerIndex].x) * blend,
+              y: points[lowerIndex].y + (points[upperIndex].y - points[lowerIndex].y) * blend,
+            } : null
             return <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
               <defs>
                 <linearGradient id="conditionsTempFill" x1="0" y1="0" x2="0" y2="1">
@@ -1293,10 +1335,10 @@ export function LegacyWeatherView({ forecast, loading, validating, error, manual
         </div>
         <p className="conditions-temperature-description">{temperatureMode === 'real' ? 'La temperatura real.' : 'La sensación térmica.'}</p>
 
-        {inspectedHourIndex !== null && hours[inspectedHourIndex] && <div className="conditions-scrub-value">
-          <WeatherConditionIcon code={hours[inspectedHourIndex].code} size={22}/>
-          <strong>{formatHour(hours[inspectedHourIndex].time)} · {temperatureMode === 'apparent' ? (hours[inspectedHourIndex].apparentTemperature ?? hours[inspectedHourIndex].temperature)?.toFixed(1).replace('.', ',') : hours[inspectedHourIndex].temperature?.toFixed(1).replace('.', ',')}°</strong>
-          <span>lluvia {formatWeatherMeasure(hours[inspectedHourIndex].rain, 'mm')} · viento {formatWeatherMeasure(hours[inspectedHourIndex].wind, 'km/h')}</span>
+        {scrubbedCondition && hours[Math.round(inspectedHourIndex!)] && <div className="conditions-scrub-value">
+          <WeatherConditionIcon code={hours[Math.round(inspectedHourIndex!)].code} size={22}/>
+          <strong>{scrubbedCondition.time.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: timezone })} {'\u00b7'} {scrubbedCondition.temperature?.toFixed(1).replace('.', ',') ?? '\u2014'}{'\u00b0'}</strong>
+          <span>lluvia {formatWeatherMeasure(scrubbedCondition.rain, 'mm')} {'\u00b7'} viento {formatWeatherMeasure(scrubbedCondition.wind, 'km/h')}</span>
         </div>}
 
         <div className="conditions-bottom-grid">
@@ -1326,7 +1368,7 @@ export function AiForecastView({ result, loading, error }: { result?: AiForecast
   const [horizon, setHorizon] = useState<3 | 7>(3)
   const [insightsOpen, setInsightsOpen] = useState(false)
   const isNarrowViewport = useNarrowViewport()
-  if (!result) return <section className="view-card ai-forecast-card"><div className="ai-header"><div><div className="section-kicker">PREDICCIÓN IA / ASISTENTE AGRONÓMICO</div><h2>Proyección de humedad</h2><p>{loading ? 'Calculando balance hídrico con el histórico y la meteorología…' : error ? 'El asistente no está disponible temporalmente.' : 'Esperando mediciones de la sonda.'}</p></div><span className="ai-badge">{loading ? 'Calculando' : 'Fallback'}</span></div><div className="empty-state">La proyección aparecerá cuando termine el análisis de la sonda seleccionada.</div></section>
+  if (!result) return <section className="view-card ai-forecast-card"><div className="ai-header"><div><div className="section-kicker">PREDICCIÓN IA / ASISTENTE AGRONÓMICO</div><h2>Proyección de humedad</h2><p>{loading ? 'Calculando el balance con las lecturas y la previsión…' : error ? 'No se pudo preparar la proyección en este momento.' : 'La proyección está pendiente de las lecturas de la parcela.'}</p></div><span className="ai-badge">{loading ? 'Calculando' : error ? 'Temporalmente no disponible' : 'Esperando datos'}</span></div><div className="empty-state"><strong>{loading ? 'Preparando la proyección' : error ? 'La proyección no está disponible' : 'Aún no hay datos suficientes'}</strong><span>{loading ? 'Se actualizará cuando termine el análisis.' : error ? 'Vuelve a intentarlo más tarde; las lecturas de la sonda siguen disponibles en Sensores.' : 'Comprueba que la sonda está conectada y ha enviado mediciones recientes.'}</span></div></section>
   const forecastPoints = result.projection.filter((point) => point.kind === 'forecast' && point.label !== 'Ahora')
   const visible = result.projection.filter((point) => point.kind === 'history' || point.label === 'Ahora' || forecastPoints.indexOf(point) < horizon)
   const projection = visible.map((point) => ({ ...point, x: new Date(point.time).getTime(), rain: point.kind === 'history' ? null : point.rain, confidenceBase: point.lower, confidenceSpan: point.lower !== null && point.upper !== null ? Math.max(0, point.upper - point.lower) : null }))
@@ -1380,6 +1422,7 @@ export function SensorsView({ probes, snapshots, loading, error, selectedProbeId
   selectedProbeId: string
   onSelectProbe: (probeId: string) => void
 }) {
+  const [sensorFilter, setSensorFilter] = useState<'all' | 'reading' | 'offline'>('all')
   const measurements: Array<{ key: DenodlMeasurementKey; label: string; unit: string }> = [
     { key: 'humedad_volumetrica', label: 'Humedad', unit: '%' },
     { key: 'temperatura_suelo', label: 'Temperatura', unit: '°C' },
@@ -1391,20 +1434,27 @@ export function SensorsView({ probes, snapshots, loading, error, selectedProbeId
   return <section className="view-stack sensors-view" id="sensores-view">
     <div className="view-title"><div><div className="section-kicker">DISPOSITIVOS IOT</div><h2>Sensores de la explotación</h2><p>Lecturas y estado comunicados por DENODL para las parcelas configuradas.</p></div><span className="data-pill">{loading ? 'Sincronizando…' : `${probes.length} sondas configuradas`}</span></div>
     {error ? <div className="empty-state sensor-error">No se pudieron cargar los sensores. Comprueba la conexión e inténtalo de nuevo.</div> : null}
+    <div className="sensor-quick-filters" role="group" aria-label="Filtrar sondas">
+      {([['all', 'Todas'], ['reading', 'Con lecturas'], ['offline', 'Sin lecturas']] as const).map(([value, label]) => <button key={value} type="button" className={sensorFilter === value ? 'active' : ''} aria-pressed={sensorFilter === value} onClick={() => setSensorFilter(value)}>{label}</button>)}
+    </div>
     <div className="sensor-grid">
-      {probes.map((probe) => {
+      {probes.filter((probe) => {
+        const snapshot = snapshots.find((item) => item.probe.id === probe.id)?.snapshot
+        const hasReadings = snapshot?.source === 'denodl' && Object.values(snapshot.series).some((series) => Boolean(series?.length))
+        return sensorFilter === 'all' || (sensorFilter === 'reading' ? hasReadings : !hasReadings)
+      }).map((probe) => {
         const snapshot = snapshots.find((item) => item.probe.id === probe.id)?.snapshot
         const readings = Object.values(snapshot?.series ?? {}).flat().filter((reading) => reading?.timestamp)
         const latest = readings.sort((left, right) => (right.timestamp ?? '').localeCompare(left.timestamp ?? ''))[0]?.timestamp
         const connected = snapshot?.source === 'denodl' && readings.length > 0
         const available = measurements.filter(({ key }) => snapshot?.series[key]?.length)
-        return <article className={`view-card sensor-card ${probe.id === selectedProbeId ? 'sensor-card-selected' : ''}`} key={probe.id}>
-          <div className="sensor-card-heading"><span className={`sensor-icon ${connected ? 'sensor-icon-online' : ''}`}><Radio size={18}/></span><span className={`sensor-state ${connected ? 'sensor-state-online' : 'sensor-state-muted'}`}><i/>{connected ? 'Lecturas recibidas' : 'Sin lecturas reales'}</span></div>
+        return <article className={`view-card sensor-card ${probe.id === selectedProbeId ? 'sensor-card-selected' : ''} ${connected ? '' : 'sensor-card-offline'}`} key={probe.id}>
+          <div className="sensor-card-heading"><span className={`sensor-icon ${connected ? 'sensor-icon-online' : ''}`}><Radio size={18}/></span><span className={`sensor-state ${connected ? 'sensor-state-online' : 'sensor-state-muted'}`}><i/>{connected ? 'Lecturas recibidas' : 'Sin conexión reciente'}</span></div>
           <div className="sensor-identity"><small>{probe.farm} · {probe.plot}</small><h3>{probe.name}</h3><p>{probe.crop} · Sonda HydroBall</p></div>
           <div className="sensor-readings">{available.length ? available.map(({ key, label, unit }) => {
             const value = snapshot?.series[key]?.at(-1)?.value
             return <div key={key}><span>{label}</span><strong>{value?.toFixed(key.includes('conductividad') ? 2 : 1) ?? '—'} <small>{unit}</small></strong></div>
-          }) : <p className="sensor-no-readings">No hay variables con mediciones disponibles.</p>}</div>
+          }) : <p className="sensor-no-readings">{loading ? 'Esperando la primera lectura de la sonda…' : 'Todavía no hay mediciones. Comprueba la conexión y la batería de la sonda.'}</p>}</div>
           <div className="sensor-card-footer"><span>Última lectura</span><strong>{latest ? formatDisplayDate(latest, { includeTime: true, includeSeconds: true }) : 'No disponible'}</strong></div>
           <button type="button" className="sensor-open-button" onClick={() => onSelectProbe(probe.id)}>{probe.id === selectedProbeId ? 'Parcela activa' : 'Ver parcela'}</button>
         </article>
@@ -1418,6 +1468,8 @@ export function ReportsView({ probes, snapshots, selectedProbe, recommendations 
   recommendations: Array<{ title: string; text: string; tag: string }>
 }) {
   const [scope, setScope] = useState<'probe' | 'farm'>('probe')
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
   const reportSnapshots = scope === 'farm' ? snapshots.filter((item) => item.probe.farm === selectedProbe.farm) : snapshots.filter((item) => item.probe.id === selectedProbe.id)
   const aggregate = (key: DenodlMeasurementKey): MetricAggregate => {
     const values = reportSnapshots.flatMap(({ snapshot }) => snapshot.series[key]?.map((reading) => reading.value) ?? [])
@@ -1426,31 +1478,141 @@ export function ReportsView({ probes, snapshots, selectedProbe, recommendations 
   }
   const moisture = aggregate('humedad_volumetrica')
   const temperature = aggregate('temperatura_suelo')
+  const tension = aggregate('tension_hidrica')
+  const apparentConductivity = aggregate('conductividad_aparente')
+  const poreConductivity = aggregate('conductividad_poro')
   const currentMoisture = valueOf(reportSnapshots.find((item) => item.probe.id === selectedProbe.id)?.snapshot, 'humedad_volumetrica')
   const alerts = [currentMoisture !== undefined && currentMoisture < 20 ? 'Humedad del suelo por debajo del umbral de 20%.' : null, reportSnapshots.some(({ snapshot }) => (valueOf(snapshot, 'tension_hidrica') ?? 0) >= 50) ? 'Tensión hídrica elevada en una o más sondas.' : null].filter((value): value is string => Boolean(value))
+  const hasReportReadings = reportSnapshots.some(({ snapshot }) => Object.values(snapshot.series).some((series) => Boolean(series?.length)))
   const visibleProbes = scope === 'farm' ? probes.filter((probe) => probe.farm === selectedProbe.farm) : [selectedProbe]
-
-  function exportCsv() {
-    const rows = [['Finca', 'Parcela', 'Cultivo', 'Fecha', 'Medición', 'Valor', 'Unidad']]
+  const historyRows = (() => {
+    const records = new Map<string, ReportHistoryRow>()
     for (const { probe, snapshot } of reportSnapshots) {
-      for (const [key, readings] of Object.entries(snapshot.series) as Array<[DenodlMeasurementKey, NonNullable<DenodlSnapshot['series'][DenodlMeasurementKey]>]>) {
-        for (const reading of readings) rows.push([probe.farm, displayParcel(probe), probe.crop, reading.timestamp ?? '', metricLabels[key], String(reading.value), key === 'humedad_volumetrica' ? '%' : key === 'tension_hidrica' ? 'kPa' : key === 'temperatura_suelo' ? '°C' : 'dS/m'])
+      const byTimestamp = new Map<string, ReportHistoryRow>()
+      for (const key of Object.keys(metricLabels) as DenodlMeasurementKey[]) {
+        snapshot.series[key]?.forEach((reading, index) => {
+          const timestampKey = reading.timestamp ?? `sin-fecha-${key}-${index}`
+          const record = byTimestamp.get(timestampKey) ?? {
+            timestamp: reading.timestamp, farm: probe.farm, parcel: displayParcel(probe), crop: probe.crop,
+            moisture: null, moistureChange: null, temperature: null, tension: null,
+            apparentConductivity: null, poreConductivity: null,
+            state: snapshot.source === 'denodl' ? 'Lectura DENODL' : 'Lectura de demostración',
+          }
+          if (key === 'humedad_volumetrica') record.moisture = reading.value
+          if (key === 'temperatura_suelo') record.temperature = reading.value
+          if (key === 'tension_hidrica') record.tension = reading.value
+          if (key === 'conductividad_aparente') record.apparentConductivity = reading.value
+          if (key === 'conductividad_poro') record.poreConductivity = reading.value
+          byTimestamp.set(timestampKey, record)
+        })
+      }
+      const ordered = [...byTimestamp.values()].sort((a, b) => (a.timestamp ?? '').localeCompare(b.timestamp ?? ''))
+      let previousMoisture: number | null = null
+      for (const record of ordered) {
+        if (record.moisture !== null) {
+          record.moistureChange = previousMoisture === null ? null : record.moisture - previousMoisture
+          previousMoisture = record.moisture
+        }
+        records.set(`${record.farm}\u0000${record.parcel}\u0000${record.timestamp ?? `sin-fecha-${records.size}`}`, record)
       }
     }
-    const csv = rows.map((row) => row.map((field) => `"${field.replaceAll('"', '""')}"`).join(',')).join('\r\n')
-    const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }))
-    const anchor = document.createElement('a')
-    const reportSlug = `${selectedProbe.farm}-${selectedProbe.plot}-${scope}`.toLowerCase().replace(/[^a-z0-9-]+/g, '-')
-    anchor.href = url; anchor.download = `smartsoil-${reportSlug}.csv`; anchor.click(); URL.revokeObjectURL(url)
+    return [...records.values()].sort((a, b) => (a.timestamp ?? '').localeCompare(b.timestamp ?? '') || a.farm.localeCompare(b.farm) || a.parcel.localeCompare(b.parcel))
+  })()
+  const latestFor = (probe: HydroBallProbe) => reportSnapshots.find((item) => item.probe.id === probe.id)?.snapshot
+  const parcelRows: ReportParcelRow[] = visibleProbes.map((probe) => {
+    const snapshot = latestFor(probe)
+    const readings = Object.values(snapshot?.series ?? {}).flat().filter((reading) => reading?.timestamp)
+    const updatedAt = readings.reduce<string | null>((latest, reading) => !latest || (reading.timestamp ?? '') > latest ? reading.timestamp : latest, null)
+    const moistureValue = valueOf(snapshot, 'humedad_volumetrica') ?? null
+    const tensionValue = valueOf(snapshot, 'tension_hidrica') ?? null
+    const needsAttention = (moistureValue !== null && moistureValue < 20) || (tensionValue !== null && tensionValue >= 50)
+    return {
+      farm: probe.farm, parcel: displayParcel(probe), crop: probe.crop, moisture: moistureValue,
+      temperature: valueOf(snapshot, 'temperatura_suelo') ?? null, tension: tensionValue,
+      conductivity: valueOf(snapshot, 'conductividad_aparente') ?? null, updatedAt,
+      state: snapshot?.source === 'denodl' ? needsAttention ? 'Revisar riego' : 'Lecturas recibidas' : 'Sin lecturas reales',
+      recommendation: probe.id === selectedProbe.id ? recommendations[0]?.text ?? 'Sin recomendación disponible.' : 'Consultar la recomendación individual de esta parcela en su vista de detalle.',
+    }
+  })
+  const reportGeneratedAt = new Date()
+  const reportChartSeries = visibleProbes.map((probe, index) => ({
+    index, label: scope === 'farm' ? displayParcel(probe) : probe.crop,
+    color: ['#62b47a', '#72b8df', '#e5a765', '#b08bd4', '#e47e79', '#58b7ae', '#d2bd67'][index % 7],
+  }))
+  const chartPointsByTime = new Map<number, Record<string, number | null>>()
+  for (const row of historyRows) {
+    if (!row.timestamp) continue
+    const timestamp = new Date(row.timestamp).getTime()
+    if (!Number.isFinite(timestamp)) continue
+    const seriesIndex = visibleProbes.findIndex((probe) => probe.farm === row.farm && displayParcel(probe) === row.parcel)
+    if (seriesIndex < 0) continue
+    const point = chartPointsByTime.get(timestamp) ?? { timestamp }
+    point[`moisture_${seriesIndex}`] = row.moisture
+    point[`tension_${seriesIndex}`] = row.tension
+    point[`temperature_${seriesIndex}`] = row.temperature
+    chartPointsByTime.set(timestamp, point)
+  }
+  const historyChartData = [...chartPointsByTime.values()].sort((a, b) => Number(a.timestamp) - Number(b.timestamp))
+  const reportMetrics: Record<string, ReportMetricSummary> = { moisture, temperature, tension, apparentConductivity, poreConductivity }
+
+  async function exportExcel() {
+    setExporting(true)
+    setExportError(null)
+    try {
+      const { createAgronomicWorkbook } = await import('@/lib/report-export')
+      const workbookBytes = await createAgronomicWorkbook({
+        farm: selectedProbe.farm, parcel: scope === 'farm' ? 'Todas las parcelas incluidas' : displayParcel(selectedProbe),
+        crop: scope === 'farm' ? 'Varios cultivos' : selectedProbe.crop,
+        generatedAt: reportGeneratedAt,
+        recommendation: recommendations.slice(0, 3).map((item) => `${item.title}: ${item.text}`).join('\n\n') || 'Sin recomendación disponible.',
+        metrics: reportMetrics, history: historyRows, parcels: parcelRows,
+        includeParcelSheet: scope === 'farm' && visibleProbes.length > 1,
+      })
+      const blob = new Blob([workbookBytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      const dateSlug = reportGeneratedAt.toISOString().slice(0, 10)
+      const reportSlug = `${selectedProbe.farm}-${scope === 'farm' ? 'finca-completa' : selectedProbe.plot}-${dateSlug}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9-]+/g, '-')
+      anchor.href = url
+      anchor.download = `smartsoil-informe-${reportSlug}.xlsx`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (error) {
+      setExportError(error instanceof Error ? `No se pudo generar el Excel: ${error.message}` : 'No se pudo generar el archivo Excel.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  function printReport() {
+    document.body.classList.add('printing-report')
+    window.addEventListener('afterprint', () => document.body.classList.remove('printing-report'), { once: true })
+    window.print()
   }
 
   return <section className="view-stack report-view" id="informes-view">
-    <div className="view-title"><div><div className="section-kicker">INFORME AGRONÓMICO</div><h2>Resumen ejecutivo</h2><p>{scope === 'farm' ? selectedProbe.farm : `${displayParcel(selectedProbe)} · ${selectedProbe.crop}`} · lecturas disponibles del periodo reciente.</p></div><div className="report-actions"><label className="report-scope">Alcance<select value={scope} onChange={(event) => setScope(event.target.value as 'probe' | 'farm')}><option value="probe">Parcela seleccionada</option><option value="farm">Toda la finca</option></select></label><button className="outline-button" onClick={exportCsv}><Download size={14}/> Exportar CSV</button><button className="outline-button" onClick={() => window.print()}><Printer size={14}/> PDF / Imprimir</button></div></div>
-    <div className="report-identity view-card"><strong>{scope === 'farm' ? selectedProbe.farm : displayParcel(selectedProbe)}</strong><span>{scope === 'farm' ? `${visibleProbes.length} parcelas incluidas` : `${selectedProbe.farm} · ${selectedProbe.crop}`}</span><small>Generado: {formatDisplayDate(new Date(), { includeTime: true, includeSeconds: true })}</small></div>
-    <div className="report-metrics"><ReportMetric title="Humedad volumétrica" unit="%" scale={60} values={moisture}/><ReportMetric title="Temperatura del suelo" unit="°C" scale={50} values={temperature}/><article className="view-card report-metric"><small>Parcelas con datos</small><strong>{reportSnapshots.filter(({ snapshot }) => snapshot.source === 'denodl').length}/{visibleProbes.length}</strong><span>lecturas DENODL</span><div className="report-meter"><i style={{ width: `${visibleProbes.length ? (reportSnapshots.filter(({ snapshot }) => snapshot.source === 'denodl').length / visibleProbes.length) * 100 : 0}%` }}/></div></article></div>
-    <article className="view-card report-section"><div className="section-kicker">ALERTAS ACTIVAS</div>{alerts.length ? <ul>{alerts.map((alert) => <li key={alert}>{alert}</li>)}</ul> : <p>No se detectan alertas con las últimas lecturas disponibles.</p>}</article>
-    <article className="view-card report-section"><div className="section-kicker">RECOMENDACIÓN AGRONÓMICA</div>{recommendations.slice(0, 3).map((item) => <p key={item.title}><strong>{item.title}:</strong> {item.text}</p>)}</article>
-    <article className="view-card table-card"><div className="section-kicker">PARCELAS INCLUIDAS</div><div className="responsive-table"><table><thead><tr><th>Finca</th><th>Parcela</th><th>Cultivo</th><th>Humedad actual</th><th>Temperatura suelo</th><th>Actualización</th></tr></thead><tbody>{visibleProbes.map((probe) => { const snapshot = reportSnapshots.find((item) => item.probe.id === probe.id)?.snapshot; return <tr key={probe.id}><td>{probe.farm}</td><td>{displayParcel(probe)}</td><td>{probe.crop}</td><td>{valueOf(snapshot, 'humedad_volumetrica')?.toFixed(1) ?? '—'}%</td><td>{valueOf(snapshot, 'temperatura_suelo')?.toFixed(1) ?? '—'} °C</td><td>{snapshot?.source === 'denodl' ? 'Actualizada' : 'Sin datos'}</td></tr> })}</tbody></table></div></article>
+    <header className="report-print-header"><span className="report-logo-image"><img src="/logo_pdf.png" alt="Logotipo SmartSoil 5G"/></span></header>
+    <div className="view-title report-title"><div><div className="section-kicker">INFORME AGRONÓMICO</div><h2>Resumen ejecutivo</h2><p>{scope === 'farm' ? selectedProbe.farm : `${displayParcel(selectedProbe)} · ${selectedProbe.crop}`} · lecturas disponibles del periodo reciente.</p></div><div className="report-actions"><label className="report-scope">Alcance<select value={scope} onChange={(event) => setScope(event.target.value as 'probe' | 'farm')}><option value="probe">Parcela seleccionada</option><option value="farm">Toda la finca</option></select></label><button className="outline-button" onClick={exportExcel} disabled={exporting}><Download size={14}/> {exporting ? 'Preparando Excel…' : 'Exportar Excel'}</button><button className="outline-button" onClick={printReport}><Printer size={14}/> PDF / Imprimir</button></div></div>
+    {exportError && <p className="report-export-error" role="alert">{exportError}</p>}
+    <div className="report-identity view-card"><strong>{scope === 'farm' ? selectedProbe.farm : displayParcel(selectedProbe)}</strong><span>{scope === 'farm' ? `${visibleProbes.length} parcelas incluidas` : `${selectedProbe.farm} · ${selectedProbe.crop}`}</span><small>Cultivo: {scope === 'farm' ? 'Varios cultivos' : selectedProbe.crop} · Generado: {formatDisplayDate(reportGeneratedAt, { includeTime: true, includeSeconds: true })}</small></div>
+    <div className="report-metrics"><ReportMetric title="Humedad volumétrica" unit="% VWC" scale={60} values={moisture}/><ReportMetric title="Temperatura del suelo" unit="°C" scale={50} values={temperature}/><ReportMetric title="Tensión hídrica" unit="kPa" scale={200} values={tension}/><ReportMetric title="Conductividad aparente" unit="dS/m" scale={6} values={apparentConductivity}/><ReportMetric title="Conductividad de poro" unit="dS/m" scale={20} values={poreConductivity}/><article className="view-card report-metric"><small>Parcelas con datos</small><strong>{reportSnapshots.filter(({ snapshot }) => snapshot.source === 'denodl').length}/{visibleProbes.length}</strong><span>lecturas DENODL</span><div className="report-meter"><i style={{ width: `${visibleProbes.length ? (reportSnapshots.filter(({ snapshot }) => snapshot.source === 'denodl').length / visibleProbes.length) * 100 : 0}%` }}/></div></article></div>
+    <section className="report-chart-section"><div className="section-kicker">EVOLUCIÓN DE VARIABLES</div><div className="report-charts">
+      {([
+        { key: 'moisture' as const, title: 'Humedad volumétrica', unit: '% VWC', color: '#62b47a' },
+        { key: 'tension' as const, title: 'Tensión hídrica', unit: 'kPa', color: '#72b8df' },
+        { key: 'temperature' as const, title: 'Temperatura del suelo', unit: '°C', color: '#e5a765' },
+      ]).map(({ key, title, unit }) => {
+        const chartSeries = reportChartSeries.filter((series) => historyChartData.some((row) => row[`${key}_${series.index}`] !== null && row[`${key}_${series.index}`] !== undefined))
+        return <article className="view-card report-chart-card" key={key}><h3>{title}</h3>{chartSeries.length ? <div className="report-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={historyChartData} margin={{ top: 10, right: 12, left: 0, bottom: 18 }}><CartesianGrid vertical={false} stroke="#34453b" strokeDasharray="3 5"/><XAxis dataKey="timestamp" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(value) => formatCompactDisplayDate(Number(value))} tick={{ fill: '#b2c0b4', fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={24}/><YAxis unit={unit === '% VWC' ? '%' : ''} width={48} tick={{ fill: '#b2c0b4', fontSize: 10 }} axisLine={false} tickLine={false}/><Tooltip labelFormatter={(value) => formatDisplayDate(Number(value), { includeTime: true })} formatter={(value, name) => [`${Number(value).toFixed(2)} ${unit}`, String(name)]}/>{scope === 'farm' && chartSeries.length > 1 && <Legend/>}{chartSeries.map((series) => <Line key={`${key}-${series.index}`} dataKey={`${key}_${series.index}`} name={series.label} type="monotone" stroke={series.color} strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} connectNulls/>)}</LineChart></ResponsiveContainer></div> : <div className="empty-state report-chart-empty">Sin lecturas de {title.toLowerCase()} en el periodo.</div>}</article>
+      })}
+    </div></section>
+    <div className="report-support-block">
+      <article className="view-card report-section"><div className="section-kicker">ALERTAS ACTIVAS</div>{alerts.length ? <ul>{alerts.map((alert) => <li key={alert}>{alert}</li>)}</ul> : <p>{hasReportReadings ? 'No se detectan alertas con las últimas lecturas disponibles.' : 'Aún no hay lecturas para valorar alertas. Comprueba la conexión de las sondas y vuelve a generar el informe.'}</p>}</article>
+      <article className="view-card report-section report-recommendations"><div className="section-kicker">RECOMENDACIÓN AGRONÓMICA</div>{recommendations.slice(0, 3).map((item) => <p key={item.title}><strong>{item.title}:</strong> {item.text}</p>)}</article>
+    </div>
+    <article className="view-card table-card report-parcels-table"><div className="section-kicker">PARCELAS INCLUIDAS</div><div className="responsive-table"><table><thead><tr><th>Finca</th><th>Parcela</th><th>Cultivo</th><th>Humedad actual</th><th>Temperatura suelo</th><th>Actualización</th><th>Estado</th></tr></thead><tbody>{parcelRows.map((parcel, index) => <tr key={`${parcel.farm}-${parcel.parcel}-${index}`}><td>{parcel.farm}</td><td>{parcel.parcel}</td><td>{parcel.crop}</td><td>{parcel.moisture?.toFixed(1) ?? '—'}%</td><td>{parcel.temperature?.toFixed(1) ?? '—'} °C</td><td>{parcel.updatedAt ? formatDisplayDate(parcel.updatedAt, { includeTime: true }) : 'No disponible'}</td><td>{parcel.state}</td></tr>)}</tbody></table></div></article>
   </section>
 }
 

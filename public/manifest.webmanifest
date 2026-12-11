@@ -1,0 +1,16 @@
+{
+  "name": "SmartSoil 5G",
+  "short_name": "SmartSoil",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101713",
+  "theme_color": "#101713",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "417x417",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
