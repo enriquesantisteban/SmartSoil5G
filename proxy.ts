@@ -22,5 +22,5 @@ export default auth((request) => {
 })
 
 export const config = {
-  matcher: ['/((?!api/|_next/static|_next/image|favicon.ico|icon.png|manifest.webmanifest).*)'],
+  matcher: ['/((?!api/|_next/static|_next/image|favicon.ico|icon.png|logo.png|logo_pdf.png|manifest.webmanifest).*)'],
 }

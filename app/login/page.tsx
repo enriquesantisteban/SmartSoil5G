@@ -19,7 +19,7 @@ export default async function LoginPage() {
     return (
       <main className="auth-screen">
         <section className="auth-card">
-          <img src="/logo_pdf.png" alt="Logo SmartSoil 5G" className="auth-logo" />
+          <div className="auth-logo-panel"><img src="/logo_pdf.png" alt="Logo SmartSoil 5G" className="auth-logo" /></div>
           <p className="auth-kicker">CONFIGURACIÓN PENDIENTE</p>
           <h1>Acceso con Google no disponible</h1>
           <p className="auth-description">Faltan estas variables de entorno: {missingConfiguration.join(', ')}.</p>
@@ -35,7 +35,7 @@ export default async function LoginPage() {
   return (
     <main className="auth-screen">
       <section className="auth-card">
-        <img src="/logo_pdf.png" alt="Logo SmartSoil 5G" className="auth-logo" />
+        <div className="auth-logo-panel"><img src="/logo_pdf.png" alt="Logo SmartSoil 5G" className="auth-logo" /></div>
         <p className="auth-kicker">ACCESO SEGURO</p>
         <h1>Inicia sesión</h1>
         <p className="auth-description">Accede con tu cuenta de Google autorizada.</p>
