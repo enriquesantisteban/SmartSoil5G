@@ -11,10 +11,10 @@ export default async function LoginPage() {
   return (
     <main className="auth-screen">
       <section className="auth-card">
-        <img src="/logo_pdf.png" alt="SmartSoil 5G" className="auth-logo" />
+        <img src="/logo_pdf.png" alt="Logo SmartSoil 5G" className="auth-logo" />
         <p className="auth-kicker">ACCESO SEGURO</p>
         <h1>Inicia sesión</h1>
-        <p className="auth-description">Accede al panel SmartSoil 5G con tu cuenta de Google autorizada.</p>
+        <p className="auth-description">Accede con tu cuenta de Google autorizada.</p>
         <GoogleSignInButton />
         <small className="auth-footnote">Solo las cuentas autorizadas pueden acceder como administrador.</small>
       </section>
