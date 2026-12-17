@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/authz'
+import { authorizeProbe } from '@/lib/authz'
 import { fetchDenodlProbeCatalog, fetchDenodlSnapshot } from '@/lib/denodl'
 
 export const dynamic = 'force-dynamic'
@@ -12,9 +12,6 @@ function parseDate(value: string | null): string | null {
 }
 
 export async function GET(request: Request) {
-  const denied = await requireAdmin()
-  if (denied) return denied
-
   const parameters = new URL(request.url).searchParams
   const requestedFrom = parameters.get('datetimeFrom')
   const requestedTo = parameters.get('datetimeTo')
@@ -22,9 +19,6 @@ export async function GET(request: Request) {
   const configuredProbeId = process.env.DENODL_DEVICE_ID?.trim()
   const probes = await fetchDenodlProbeCatalog().catch(() => [])
   const probeId = requestedProbeId || configuredProbeId || probes[0]?.id
-  const allowedProbeIds = new Set([
-    ...probes.map((probe) => probe.id),
-  ])
   const now = new Date()
   const datetimeTo = requestedTo ? parseDate(requestedTo) : now.toISOString()
   const datetimeFrom = requestedFrom ? parseDate(requestedFrom) : new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString()
@@ -32,9 +26,11 @@ export async function GET(request: Request) {
   if (!datetimeFrom || !datetimeTo || new Date(datetimeFrom) >= new Date(datetimeTo)) {
     return NextResponse.json({ error: 'datetimeFrom y datetimeTo deben ser fechas válidas y datetimeFrom debe ser anterior a datetimeTo.' }, { status: 400 })
   }
-  if (!probeId || !/^\d+$/.test(probeId) || !allowedProbeIds.has(probeId)) {
+  if (!probeId || !/^\d+$/.test(probeId)) {
     return NextResponse.json({ error: 'La sonda solicitada no está configurada.' }, { status: 400 })
   }
+  const access = await authorizeProbe(probeId)
+  if (access.denied) return access.denied
 
   try {
     const snapshot = await fetchDenodlSnapshot(datetimeFrom, datetimeTo, probeId)

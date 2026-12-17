@@ -7,17 +7,17 @@ export default auth((request) => {
 
   if (path === '/login') {
     if (!session) return NextResponse.next()
-    return NextResponse.redirect(new URL(session.user.role === 'admin' ? '/' : '/sin-permisos', request.url))
+    return NextResponse.redirect(new URL(session.user.role === 'unauthorized' ? '/sin-permisos' : '/', request.url))
   }
 
   if (path === '/sin-permisos') {
     if (!session) return NextResponse.redirect(new URL('/login', request.url))
-    if (session.user.role === 'admin') return NextResponse.redirect(new URL('/', request.url))
+    if (session.user.role !== 'unauthorized') return NextResponse.redirect(new URL('/', request.url))
     return NextResponse.next()
   }
 
   if (!session) return NextResponse.redirect(new URL('/login', request.url))
-  if (session.user.role !== 'admin') return NextResponse.redirect(new URL('/sin-permisos', request.url))
+  if (session.user.role === 'unauthorized') return NextResponse.redirect(new URL('/sin-permisos', request.url))
   return NextResponse.next()
 })
 

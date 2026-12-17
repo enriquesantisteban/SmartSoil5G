@@ -151,10 +151,10 @@ export function createDenodlHydroBallSource() {
   }
 }
 
-export function createOpenMeteoForecastSource(latitude: number, longitude: number) {
+export function createOpenMeteoForecastSource(latitude: number, longitude: number, probeId: string) {
   return {
     async getWeatherForecast(refresh = false): Promise<WeatherForecast> {
-      const query = new URLSearchParams({ latitude: String(latitude), longitude: String(longitude) })
+      const query = new URLSearchParams({ latitude: String(latitude), longitude: String(longitude), probeId })
       if (refresh) query.set('refresh', '1')
       const response = await fetch(`/api/weather?${query}`, { cache: 'no-store' })
       if (!response.ok) throw new Error('No se pudo cargar la previsión de Open-Meteo.')

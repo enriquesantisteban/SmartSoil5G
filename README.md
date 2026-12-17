@@ -100,3 +100,12 @@ Para probar localmente:
 4. Si Gemini no está configurado, el modelo no está disponible o se alcanza la cuota, revisa el mensaje del chat. No es necesario habilitar facturación para ejecutar el proyecto.
 
 Las herramientas del modelo solo aceptan métricas, periodos y sondas de listas permitidas. Las lecturas se filtran y agregan en el servidor; las comparativas del asistente muestran los nombres reales de las fincas, parcelas y sondas asociados a cada dispositivo. Las credenciales no se envían al modelo. El historial vive en la sesión de la página y se puede limpiar desde el chat.
+# Autenticación y permisos
+
+La aplicación usa NextAuth v5 (sesión JWT) con Google OIDC y credenciales, y Supabase Postgres para usuarios y permisos. Ejecuta `database/auth-schema.sql` en el SQL Editor de Supabase. La clave `SUPABASE_SERVICE_ROLE_KEY` solo se usa desde el servidor; nunca la expongas con prefijo `NEXT_PUBLIC_`.
+
+Configura en Vercel: `AUTH_SECRET` (secreto aleatorio largo), `AUTH_TRUST_HOST=true`, `ADMIN_EMAILS` (correos separados por coma), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`. Mantén también las variables DENODL y Gemini que use la aplicación. En Google Cloud Console, crea un cliente OAuth de tipo aplicación web y añade como URI autorizadas `http://localhost:3000/api/auth/callback/google` y `https://TU-DOMINIO/api/auth/callback/google` (incluye el dominio de producción de Vercel si es distinto). Los orígenes JS autorizados son `http://localhost:3000` y `https://TU-DOMINIO`.
+
+Para dar de alta a alguien, entra como admin en `/admin/usuarios`, indica nombre, correo, una o varias fincas (separadas por coma, usando el nombre exacto de HydroBall) y permiso. La contraseña es opcional; si no se define, esa cuenta solo podrá entrar con Google y el correo verificado coincidente. Si el usuario ya existe, guardar su mismo correo actualiza las fincas y el permiso; contraseña vacía conserva su contraseña. `read` permite consulta; `write` y `read_write` permiten las rutas de escritura cuando existan. Los administradores de `ADMIN_EMAILS` tienen acceso completo sin registro en la tabla.
+
+La API REST de Supabase se consulta con rol de servicio desde el backend. Si faltan variables o falla la base, la autenticación no concede permisos.

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/authz'
+import { authorizeProbe } from '@/lib/authz'
 import { readOpenMeteoNumber, readOpenMeteoValue } from '@/lib/open-meteo'
 
 const MIN_LATITUDE = -90
@@ -12,8 +12,9 @@ function weekdayFor(date: string, options: Intl.DateTimeFormatOptions) {
 }
 
 export async function GET(request: Request) {
-  const denied = await requireAdmin()
-  if (denied) return denied
+  const probeId = new URL(request.url).searchParams.get('probeId')?.trim() ?? ''
+  const access = await authorizeProbe(probeId)
+  if (access.denied) return access.denied
 
   const parameters = new URL(request.url).searchParams
   const latitudeParameter = parameters.get('latitude')

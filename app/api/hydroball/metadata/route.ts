@@ -1,21 +1,17 @@
 import { NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/authz'
-import { fetchDenodlProbeCatalog, fetchDenodlSoilMetadata } from '@/lib/denodl'
+import { authorizeProbe } from '@/lib/authz'
+import { fetchDenodlSoilMetadata } from '@/lib/denodl'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
 export async function GET(request: Request) {
-  const denied = await requireAdmin()
-  if (denied) return denied
-
   const probeId = new URL(request.url).searchParams.get('probeId')?.trim()
-  const probes = await fetchDenodlProbeCatalog().catch(() => [])
-  const probe = probes.find((item) => item.id === probeId)
-  if (!probeId || !/^\d+$/.test(probeId) || !probe) {
+  if (!probeId || !/^\d+$/.test(probeId)) {
     return NextResponse.json({ error: 'La sonda solicitada no está configurada.' }, { status: 400 })
   }
-
-  const metadata = await fetchDenodlSoilMetadata(probeId, probe?.altId ?? undefined)
+  const access = await authorizeProbe(probeId)
+  if (access.denied) return access.denied
+  const metadata = await fetchDenodlSoilMetadata(probeId, access.probe!.altId ?? undefined)
   return NextResponse.json(metadata, { headers: { 'Cache-Control': 'no-store' } })
 }

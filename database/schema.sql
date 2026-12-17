@@ -53,6 +53,4 @@ CREATE TABLE IF NOT EXISTS lecturas_sondas (
     INDEX idx_fecha_dispositivo (dispositivo_id, fecha_hora)
 );
 
--- Único INSERT manual permitido: Tu usuario y tu llave maestra de la API
-INSERT INTO usuarios (id, nombre, denodl_api_key) VALUES 
-(1, 'Administrador Demo', '8785900644D0180B9E61848858F5F652A3CE98F494EF86163A5265BCFC77CDC1');
+-- No incluir credenciales API ni secretos en seeds SQL. Configúralos solo en variables de entorno.

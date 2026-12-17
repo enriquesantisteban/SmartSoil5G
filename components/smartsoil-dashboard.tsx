@@ -178,7 +178,7 @@ export function SmartSoilDashboard({ initialProbeId, probes, account }: { initia
   const latestSoilReading = hydroBallData?.source === 'denodl'
     ? Object.values(hydroBallData.series).flat().filter((reading) => reading?.timestamp).sort((left, right) => (right?.timestamp ?? '').localeCompare(left?.timestamp ?? ''))[0]?.timestamp
     : undefined
-  const forecastSource = useMemo(() => resolvedCoordinates.source === 'denodl' ? createOpenMeteoForecastSource(location.latitude, location.longitude) : null, [location.latitude, location.longitude, resolvedCoordinates.source])
+  const forecastSource = useMemo(() => resolvedCoordinates.source === 'denodl' ? createOpenMeteoForecastSource(location.latitude, location.longitude, selectedProbeId) : null, [location.latitude, location.longitude, resolvedCoordinates.source, selectedProbeId])
   const { data: liveWeather, error: weatherError, isLoading: weatherLoading, isValidating: weatherValidating, mutate: mutateWeather } = useSWR(
     weatherKey,
     () => forecastSource?.getWeatherForecast() ?? Promise.reject(new Error('DENODL no ha informado las coordenadas de la sonda.')),

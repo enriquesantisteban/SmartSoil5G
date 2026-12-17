@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/authz'
+import { authorizeProbe } from '@/lib/authz'
 import { createAiForecast, type ForecastWeatherDay } from '@/lib/ai-forecast'
 import { fetchDenodlProbeCatalog, fetchDenodlSnapshot } from '@/lib/denodl'
 import { resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot } from '@/lib/smartsoil-data'
@@ -58,10 +58,10 @@ function mergeSnapshots(snapshots: DenodlSnapshot[]): DenodlSnapshot {
 }
 
 export async function GET(request: Request) {
-  const denied = await requireAdmin()
-  if (denied) return denied
-
   const probeId = new URL(request.url).searchParams.get('probeId')?.trim()
+  if (!probeId) return NextResponse.json({ error: 'Indica la sonda solicitada.' }, { status: 400 })
+  const access = await authorizeProbe(probeId)
+  if (access.denied) return access.denied
   const probes = await fetchDenodlProbeCatalog().catch(() => [])
   const probe = probes.find((item) => item.id === probeId)
   if (!probe) return NextResponse.json({ error: 'La parcela solicitada no está configurada.' }, { status: 400 })

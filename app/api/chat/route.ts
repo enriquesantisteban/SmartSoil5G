@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { requireAdmin } from '@/lib/authz'
+import { authorizeProbe } from '@/lib/authz'
 import { createAiForecast, type ForecastWeatherDay } from '@/lib/ai-forecast'
 import { fetchDenodlProbeCatalog, fetchDenodlSnapshot } from '@/lib/denodl'
 import { readOpenMeteoNumber } from '@/lib/open-meteo'
@@ -690,9 +690,6 @@ async function generateWithGemini(apiKey: string, model: string, message: string
 }
 
 export async function POST(request: Request) {
-  const denied = await requireAdmin()
-  if (denied) return denied
-
   let body: Record<string, unknown>
   try {
     const parsed: unknown = await request.json()
@@ -705,6 +702,8 @@ export async function POST(request: Request) {
   }
 
   const probeId = typeof body.probeId === 'string' ? body.probeId : ''
+  const access = await authorizeProbe(probeId)
+  if (access.denied) return access.denied
   const probes = await fetchDenodlProbeCatalog().catch(() => [])
   const probe = probes.find((item) => item.id === probeId)
   const message = typeof body.message === 'string' ? body.message.trim().slice(0, 1200) : ''
