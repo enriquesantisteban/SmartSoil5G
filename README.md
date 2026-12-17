@@ -52,6 +52,29 @@ smartsoil-5g/
 ## 👨‍💻 Creador del Proyecto
 Desarrollado por Enrique Santisteban Fernández
 
+## Acceso de administrador con Google
+
+La aplicación usa Auth.js con sesión JWT y no da privilegios por el mero hecho de iniciar sesión con Google. Solo reciben el rol `admin` las cuentas con email verificado que estén incluidas en `ADMIN_EMAILS`; otras cuentas obtienen una sesión sin acceso al panel. Las páginas y todas las API de datos comprueban el rol en el servidor.
+
+Configura estas variables en `.env.local` para desarrollo y en **Vercel → Project Settings → Environment Variables** para producción:
+
+```env
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+AUTH_SECRET=
+AUTH_TRUST_HOST=true
+ADMIN_EMAILS=admin@tu-dominio.com
+```
+
+Genera `AUTH_SECRET` con `pnpm exec auth secret` y añade a `ADMIN_EMAILS` los emails Google autorizados, separados por comas. En Google Cloud Console, crea un cliente OAuth de tipo aplicación web y registra estas URI de redirección autorizadas:
+
+- Desarrollo: `http://localhost:3000/api/auth/callback/google`
+- Producción: `https://<dominio-de-vercel-o-dominio-propio>/api/auth/callback/google`
+
+Si Google también solicita orígenes JavaScript autorizados, registra `http://localhost:3000` y el origen HTTPS de producción. En Vercel Auth.js detecta el host de la plataforma; `AUTH_URL` no es necesario salvo que la aplicación se sirva bajo una ruta base personalizada.
+
+Las credenciales de OAuth y `AUTH_SECRET` son secretos de servidor. No las publiques ni uses prefijos `NEXT_PUBLIC_`.
+
 ## Asistente agronómico Gemini
 
 El botón flotante **Asistente agronómico** consulta las lecturas DENODL en modo de solo lectura y muestra respuestas Gemini, agregados, comparativas y gráficos sencillos. Si DENODL no entrega lecturas reales, el chat informa que faltan datos en vez de presentar valores de demostración como reales.
@@ -76,4 +99,4 @@ Para probar localmente:
 3. Abre el asistente en la esquina inferior derecha, pregunta por una métrica o usa los chips de acceso rápido; prueba también una comparativa o una consulta sin lecturas.
 4. Si Gemini no está configurado, el modelo no está disponible o se alcanza la cuota, revisa el mensaje del chat. No es necesario habilitar facturación para ejecutar el proyecto.
 
-Las herramientas del modelo solo aceptan métricas, periodos y sondas de listas permitidas. Las lecturas se filtran y agregan en el servidor; Gemini recibe únicamente resúmenes anonimizados y datos meteorológicos necesarios, nunca credenciales, coordenadas ni identificadores de dispositivos. El historial vive en la sesión de la página y se puede limpiar desde el chat.
+Las herramientas del modelo solo aceptan métricas, periodos y sondas de listas permitidas. Las lecturas se filtran y agregan en el servidor; las comparativas del asistente muestran los nombres reales de las fincas, parcelas y sondas asociados a cada dispositivo. Las credenciales no se envían al modelo. El historial vive en la sesión de la página y se puede limpiar desde el chat.

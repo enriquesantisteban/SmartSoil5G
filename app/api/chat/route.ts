@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server'
+import { requireAdmin } from '@/lib/authz'
 import { createAiForecast, type ForecastWeatherDay } from '@/lib/ai-forecast'
-import { fetchDenodlSnapshot } from '@/lib/denodl'
+import { fetchDenodlProbeCatalog, fetchDenodlSnapshot } from '@/lib/denodl'
 import { readOpenMeteoNumber } from '@/lib/open-meteo'
-import { hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlReading, type DenodlSnapshot, type HydroBallProbe } from '@/lib/smartsoil-data'
+import { resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlReading, type DenodlSnapshot, type HydroBallProbe } from '@/lib/smartsoil-data'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -474,8 +475,9 @@ async function executeTool(name: string, args: Record<string, unknown>, data: Ch
     const metricKey = args.metric
     const end = Date.parse(data.to)
     const start = end - Number.parseInt(args.period, 10) * DAY_MS
-    // Solo se consultan sondas de la lista permitida y se devuelven estadísticas anonimizadas.
-    const readingsByProbe = await Promise.all(hydroBallProbes.map(async (probe, index) => {
+    // Solo se consultan sondas de la lista permitida; se conservan sus nombres reales.
+    const probes = await fetchDenodlProbeCatalog()
+    const readingsByProbe = await Promise.all(probes.map(async (probe) => {
       try {
         const snapshot = probe.id === data.probe.id
           ? data.snapshot
@@ -483,18 +485,22 @@ async function executeTool(name: string, args: Record<string, unknown>, data: Ch
         const sourceAvailable = snapshot.source === 'denodl'
         const readings = sourceAvailable ? filterReadings(snapshot.series[metricKey] ?? [], start, end) : []
         return {
-          parcela: `Parcela ${String.fromCharCode(65 + index)}`,
+          parcela: probe.plot,
+          sonda: probe.name,
+          finca: probe.farm,
           cultivo: probe.crop,
           sourceAvailable,
           summary: sourceAvailable ? summarize(readings) : null,
         }
       } catch (error) {
         console.warn('[api/chat] Comparison source unavailable', {
-          parcelIndex: index,
+          probeId: probe.id,
           errorName: error instanceof Error ? error.name : 'UnknownError',
         })
         return {
-          parcela: `Parcela ${String.fromCharCode(65 + index)}`,
+          parcela: probe.plot,
+          sonda: probe.name,
+          finca: probe.farm,
           cultivo: probe.crop,
           sourceAvailable: false,
           summary: null,
@@ -506,10 +512,10 @@ async function executeTool(name: string, args: Record<string, unknown>, data: Ch
       const average = item.summary?.average
       return average === null || average === undefined
         ? []
-        : [{ label: `${item.parcela} · ${item.cultivo}`, value: Number(average.toFixed(2)) }]
+        : [{ label: `${item.finca} · ${item.parcela} · ${item.sonda}`, value: Number(average.toFixed(2)) }]
     })
     const chart = { title: `${metric.label} · medias por parcela`, unit: metric.unit, series: [{ name: 'Media del periodo', points }] }
-    return { result: { metric: metric.label, unit: metric.unit, period: args.period, parcels: readingsByProbe, note: 'Las parcelas se muestran con etiquetas anónimas; las lecturas ausentes y las fuentes no disponibles se distinguen explícitamente.' }, chart }
+    return { result: { metric: metric.label, unit: metric.unit, period: args.period, parcels: readingsByProbe, note: 'Se muestran los nombres de finca, parcela y sonda recibidos/configurados; las lecturas ausentes y las fuentes no disponibles se distinguen explícitamente.' }, chart }
   }
 
   if (name === 'consultar_lluvia') {
@@ -561,7 +567,7 @@ const GEMINI_TOOLS = [{
     },
     {
       name: 'comparar_parcelas',
-      description: 'Compara medias agregadas de la misma métrica entre parcelas disponibles, con etiquetas anónimas.',
+      description: 'Compara medias agregadas de la misma métrica entre parcelas disponibles e identifica cada finca, parcela y sonda con su nombre real.',
       parameters: {
         type: 'OBJECT',
         properties: {
@@ -684,6 +690,9 @@ async function generateWithGemini(apiKey: string, model: string, message: string
 }
 
 export async function POST(request: Request) {
+  const denied = await requireAdmin()
+  if (denied) return denied
+
   let body: Record<string, unknown>
   try {
     const parsed: unknown = await request.json()
@@ -696,7 +705,8 @@ export async function POST(request: Request) {
   }
 
   const probeId = typeof body.probeId === 'string' ? body.probeId : ''
-  const probe = hydroBallProbes.find((item) => item.id === probeId)
+  const probes = await fetchDenodlProbeCatalog().catch(() => [])
+  const probe = probes.find((item) => item.id === probeId)
   const message = typeof body.message === 'string' ? body.message.trim().slice(0, 1200) : ''
   if (!probe) return NextResponse.json({ error: 'La parcela seleccionada no está disponible para consultas.' }, { status: 400 })
   if (!message) return NextResponse.json({ error: 'Escribe una pregunta para continuar.' }, { status: 400 })

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
+import { requireAdmin } from '@/lib/authz'
 import { createAiForecast, type ForecastWeatherDay } from '@/lib/ai-forecast'
-import { fetchDenodlSnapshot } from '@/lib/denodl'
-import { hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot } from '@/lib/smartsoil-data'
+import { fetchDenodlProbeCatalog, fetchDenodlSnapshot } from '@/lib/denodl'
+import { resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot } from '@/lib/smartsoil-data'
 import { readOpenMeteoNumber } from '@/lib/open-meteo'
 
 export const dynamic = 'force-dynamic'
@@ -57,8 +58,12 @@ function mergeSnapshots(snapshots: DenodlSnapshot[]): DenodlSnapshot {
 }
 
 export async function GET(request: Request) {
+  const denied = await requireAdmin()
+  if (denied) return denied
+
   const probeId = new URL(request.url).searchParams.get('probeId')?.trim()
-  const probe = hydroBallProbes.find((item) => item.id === probeId)
+  const probes = await fetchDenodlProbeCatalog().catch(() => [])
+  const probe = probes.find((item) => item.id === probeId)
   if (!probe) return NextResponse.json({ error: 'La parcela solicitada no está configurada.' }, { status: 400 })
 
   const now = new Date()

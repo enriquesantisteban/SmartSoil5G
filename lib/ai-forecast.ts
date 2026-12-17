@@ -34,7 +34,7 @@ export type AiForecastResult = {
   historySufficient: boolean
   measuredMoisture: number | null
   threshold: number
-  coordinates: { latitude: number; longitude: number; source: 'denodl' | 'fallback' }
+  coordinates: { latitude: number; longitude: number; source: 'denodl' | 'unavailable' }
   weatherSource: 'open-meteo' | 'fallback'
   history: Array<{ time: string; value: number }>
   projection: MoistureProjection[]

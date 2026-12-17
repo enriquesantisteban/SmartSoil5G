@@ -1,6 +1,6 @@
 import 'server-only'
 
-import type { DenodlCurveMeasure, DenodlMeasurementKey, DenodlSnapshot, DenodlSoilMetadata, DenodlSoilProfile, DenodlStatusRange } from '@/lib/smartsoil-data'
+import type { DenodlCurveMeasure, DenodlMeasurementKey, DenodlSnapshot, DenodlSoilMetadata, DenodlSoilProfile, DenodlStatusRange, HydroBallProbe } from '@/lib/smartsoil-data'
 
 const DENODL_BASE_URL = 'https://z.denodl.com'
 const MAX_DENODL_DATA_RANGE_MS = 14 * 24 * 60 * 60 * 1000
@@ -49,6 +49,60 @@ function firstNumber(record: Record<string, unknown>, keys: string[]): number | 
     if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) return Number(value)
   }
   return undefined
+}
+
+export async function fetchDenodlProbeCatalog(): Promise<HydroBallProbe[]> {
+  const apiKey = process.env.DENODL_API_KEY?.trim()
+  if (!apiKey) throw new Error('Falta DENODL_API_KEY.')
+
+  const response = await fetch(new URL('/dapi/v2/tree', DENODL_BASE_URL), {
+    headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(8000),
+  })
+  if (!response.ok) throw new Error(`DENODL respondió ${response.status} al listar las sondas.`)
+  const payload: unknown = await response.json()
+  const root = isRecord(payload) ? payload.tree ?? payload : payload
+  const probes = new Map<string, HydroBallProbe>()
+  const getText = (node: Record<string, unknown>, keys: string[]) => firstString(node, keys)?.trim()
+  const getNodeName = (node: Record<string, unknown>) => getText(node, ['name', 'label', 'nodeName', 'displayName', 'description'])
+
+  function visit(value: unknown, ancestors: Array<{ name: string; kind: string }>) {
+    if (Array.isArray(value)) {
+      value.forEach((item) => visit(item, ancestors))
+      return
+    }
+    if (!isRecord(value)) return
+
+    const idValue = value.idNode ?? value.id ?? value.deviceId
+    const id = typeof idValue === 'number' || typeof idValue === 'string' ? String(idValue).trim() : ''
+    const name = getNodeName(value) ?? ''
+    const altId = getText(value, ['altId', 'altID', 'alternateId', 'deviceAltId']) ?? null
+    const hydroBallMetadata = [
+      value.nodeClass, value.nodeType, value.type, value.class, value.kind,
+      value.deviceType, value.deviceClass, value.sensorType, value.model, value.category,
+      name,
+    ].filter((entry): entry is string => typeof entry === 'string').join(' ').toLowerCase()
+    const kind = hydroBallMetadata
+    // Include online and offline HydroBalls; exclude generic sensors and tree containers.
+    const isHydroBall = /hydro\s*ball/.test(hydroBallMetadata) || /\bhb\b/i.test(name)
+    const isProbe = /^\d+$/.test(id) && isHydroBall
+
+    if (isProbe && !probes.has(id)) {
+      const crop = [...ancestors].reverse().find((item) => /crop|cultiv|cultivo/.test(item.kind))?.name ?? ''
+      const plot = [...ancestors].reverse().find((item) => /plot|parcel|parcela|field|sector/.test(item.kind))?.name ?? ''
+      const farm = [...ancestors].reverse().find((item) => /farm|finca|grower|customer|company|organization/.test(item.kind))?.name ?? ''
+      probes.set(id, { id, altId, name: name || id, farm, plot, crop })
+    }
+
+    const nextAncestors = name ? [...ancestors, { name, kind }] : ancestors
+    for (const key of ['children', 'nodes', 'items']) {
+      if (Array.isArray(value[key])) visit(value[key], nextAncestors)
+    }
+  }
+
+  visit(root, [])
+  return [...probes.values()]
 }
 
 export function normalizeDenodlSeries(payload: unknown): DenodlSnapshot['series'] {
@@ -425,7 +479,7 @@ export async function fetchDenodlSoilMetadata(deviceId: string, deviceAltId?: st
 export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: string, selectedDeviceId?: string): Promise<DenodlSnapshot> {
   const apiKey = process.env.DENODL_API_KEY?.trim()
   const deviceId = selectedDeviceId?.trim() || process.env.DENODL_DEVICE_ID?.trim()
-  if (!apiKey || !deviceId) return demoDenodlSnapshot()
+  if (!apiKey || !deviceId) throw new Error('DENODL_API_KEY y un identificador de sonda son necesarios para consultar DENODL.')
 
   const headers = { Accept: 'application/json', Authorization: `Bearer ${apiKey}` }
   const requestOptions: RequestInit = { headers, cache: 'no-store', signal: AbortSignal.timeout(8000) }
@@ -462,6 +516,7 @@ export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: stri
   ])
 
   const allDataAvailable = dataResponses.every((response) => response?.ok) && dataPayloads.every((payload) => payload !== null)
+  if (!allDataAvailable) throw new Error('DENODL no devolvió todas las respuestas de lecturas solicitadas.')
   const coordinates = dataPayloads.map(extractDenodlCoordinates).find((value) => value !== null) ?? extractDenodlCoordinates(geometryPayload)
   const series: DenodlSnapshot['series'] = {}
   if (allDataAvailable) {
@@ -485,11 +540,9 @@ export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: stri
       readings?.sort((left, right) => (left.timestamp ?? '').localeCompare(right.timestamp ?? ''))
     }
   }
-  const hasData = Object.values(series).some((readings) => readings && readings.length > 0)
-
   return {
-    source: hasData ? 'denodl' : 'demo',
-    series: hasData ? series : {},
+    source: 'denodl',
+    series,
     coordinates,
     ...(coordinates ? { coordinateSource: 'denodl' as const } : {}),
     statusCriteria: { source: 'fallback', ranges: EMPTY_RANGES },

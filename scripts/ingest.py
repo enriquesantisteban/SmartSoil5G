@@ -9,26 +9,6 @@ import mysql.connector
 from adapters.denodl import fetch_denodl_data
 
 # ===================================================
-# DICCIONARIO DE ANONIMIZACIÓN (Privacidad Profesional)
-# ===================================================
-MAPA_ANONIMIZACION_FINCAS = {
-    "HUERTA IBERIKA, S.L.": "Agro Experimental Norte",
-    "HUERTA IBERIKA, S. L.": "Agro Experimental Norte",
-    "Keops": "Finca Demo Almería",
-    "La Rinconada de Alfamen": "Finca Zona Norte",
-    "Miguel Rodríguez Ramón": "Explotación Agrícola Sur",
-}
-
-MAPA_ANONIMIZACION_PARCELAS = {
-    "Finca Curva": "Sector 1",
-    "Finca Jose": "Sector 2",
-    "Invernadero Nuevo": "Invernadero Principal",
-    "Invernadero nuevo": "Invernadero Principal",
-    "Níjar 2 (Intensivos)": "Parcela Intensiva A",
-    "Bellavista 01": "Parcela Experimental 1",
-}
-
-# ===================================================
 # CATÁLOGO DE HYDROBALLS (7 Sondas)
 # Ajusta finca_real, parcela_real y cultivo según cada sonda
 # ===================================================
@@ -90,28 +70,6 @@ CATALOGO_NODOS_DENODL = [
         "tipo_suelo": "Regenerativo",
     },
 ]
-
-def anonimizar_finca(nombre_real):
-    if not nombre_real:
-        return "Finca Genérica"
-    if nombre_real in MAPA_ANONIMIZACION_FINCAS:
-        return MAPA_ANONIMIZACION_FINCAS[nombre_real]
-    for clave, alias in MAPA_ANONIMIZACION_FINCAS.items():
-        if clave.lower() in nombre_real.lower():
-            return alias
-    return "Finca Genérica"
-
-
-def anonimizar_parcela(nombre_real):
-    if not nombre_real:
-        return "Parcela Genérica"
-    if nombre_real in MAPA_ANONIMIZACION_PARCELAS:
-        return MAPA_ANONIMIZACION_PARCELAS[nombre_real]
-    for clave, alias in MAPA_ANONIMIZACION_PARCELAS.items():
-        if clave.lower() in nombre_real.lower():
-            return alias
-    return "Parcela Genérica"
-
 
 def obtener_o_crear_finca(cursor, usuario_id, nombre_finca_seguro):
     cursor.execute(
@@ -213,8 +171,8 @@ def main():
 
         for nodo in CATALOGO_NODOS_DENODL:
             device_id = str(nodo["idNode"]).strip()
-            finca_segura = anonimizar_finca(nodo.get("finca_real"))
-            parcela_segura = anonimizar_parcela(nodo.get("parcela_real"))
+            finca_segura = nodo.get("finca_real") or "Finca Genérica"
+            parcela_segura = nodo.get("parcela_real") or "Parcela Genérica"
             cultivo = nodo.get("cultivo") or "Sin especificar"
             tipo_suelo = nodo.get("tipo_suelo") or "Regenerativo"
             nombre_sensor = nodo.get("nombre_sensor") or f"Hydroball {device_id}"

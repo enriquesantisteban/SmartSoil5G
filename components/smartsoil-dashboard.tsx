@@ -5,13 +5,14 @@ import type { TouchEvent as ReactTouchEvent } from 'react'
 import useSWR from 'swr'
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Activity, AlertTriangle, Bell, Check, Cloud, CloudRain, Droplets, MapPin, Menu, MoreHorizontal, Plus, Radio, Thermometer, Wind, Zap, ChevronLeft, ChevronRight } from 'lucide-react'
-import { createDenodlHydroBallSource, createOpenMeteoForecastSource, getCropMoistureThreshold, hydroBallProbes, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSoilMetadata, type HydroBallProbe } from '@/lib/smartsoil-data'
+import { createDenodlHydroBallSource, createOpenMeteoForecastSource, getCropMoistureThreshold, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSoilMetadata, type HydroBallProbe } from '@/lib/smartsoil-data'
 import { AiForecastView, IrrigationPlanView, ParcelsView, ReportsView, SensorsView, WeatherView } from '@/components/dashboard-views'
 import type { AiForecastResult } from '@/lib/ai-forecast'
 import { formatCompactDisplayDate, formatDisplayDate } from '@/lib/date-format'
 import { useNarrowViewport } from '@/lib/use-narrow-viewport'
 import { AgronomicChat } from '@/components/agronomic-chat'
 import { FarmParcelSelector } from '@/components/farm-parcel-selector'
+import { AdminSessionControls } from '@/components/admin-session-controls'
 function DecisionKpi({ icon: Icon, label, value, unit, detail, tone = 'green', featured = false }: { icon: typeof Droplets; label: string; value: string; unit?: string; detail: string; tone?: string; featured?: boolean }) {
   return <article className={`metric-card decision-kpi metric-${tone}${featured ? ' decision-kpi-featured' : ''}`}><div className="metric-top"><div className="metric-icon"><Icon size={17} strokeWidth={1.8}/></div><span className="metric-context">{label}</span></div><div className="metric-reading"><strong>{value}</strong>{unit && <span>{unit}</span>}</div><p className="kpi-detail">{detail}</p></article>
 }
@@ -82,13 +83,10 @@ const metricScales: Record<DenodlMeasurementKey, MetricScale> = {
   conductividad_poro: { domain: [0, 20], ticks: [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20] },
 }
 
-export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string }) {
+export function SmartSoilDashboard({ initialProbeId, probes, account }: { initialProbeId: string; probes: HydroBallProbe[]; account: { name?: string | null; email?: string | null } }) {
   const isNarrowViewport = useNarrowViewport()
   const [activeView, setActiveView] = useState<'resumen' | 'riego' | 'tiempo' | 'parcelas' | 'sensores' | 'informes'>('resumen')
-  const probeOptions = useMemo<HydroBallProbe[]>(() => {
-    if (hydroBallProbes.some((probe) => probe.id === initialProbeId)) return hydroBallProbes
-    return [{ id: initialProbeId, altId: null, name: 'Ubicación sin asignar', farm: 'Finca sin asignar', plot: 'Parcela sin asignar', crop: 'Sin especificar', fallbackLat: hydroBallProbes[0].fallbackLat, fallbackLng: hydroBallProbes[0].fallbackLng }, ...hydroBallProbes]
-  }, [initialProbeId])
+  const probeOptions = probes
   const [selectedProbeId, setSelectedProbeId] = useState(initialProbeId)
   const [mobileNav, setMobileNav] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
@@ -165,9 +163,9 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
   const resolvedCoordinates = resolveProbeCoordinates(selectedProbe, hydroBallData)
   const location = {
     ...resolvedCoordinates,
-    reference: `${resolvedCoordinates.source === 'denodl' ? 'DENODL' : 'Coordenada de respaldo'} · ${resolvedCoordinates.latitude.toFixed(5)}, ${resolvedCoordinates.longitude.toFixed(5)}`,
+    reference: resolvedCoordinates.source === 'denodl' ? `DENODL · ${resolvedCoordinates.latitude.toFixed(5)}, ${resolvedCoordinates.longitude.toFixed(5)}` : 'Coordenadas no disponibles en DENODL',
   }
-  const weatherKey = hydroBallData || hydroBallError
+  const weatherKey = resolvedCoordinates.source === 'denodl' && (hydroBallData || hydroBallError)
     ? ['weather-forecast', location.latitude, location.longitude]
     : null
   const hydroBallStatus = hydroBallData?.source === 'denodl'
@@ -180,16 +178,17 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
   const latestSoilReading = hydroBallData?.source === 'denodl'
     ? Object.values(hydroBallData.series).flat().filter((reading) => reading?.timestamp).sort((left, right) => (right?.timestamp ?? '').localeCompare(left?.timestamp ?? ''))[0]?.timestamp
     : undefined
-  const forecastSource = useMemo(() => createOpenMeteoForecastSource(location.latitude, location.longitude), [location.latitude, location.longitude])
+  const forecastSource = useMemo(() => resolvedCoordinates.source === 'denodl' ? createOpenMeteoForecastSource(location.latitude, location.longitude) : null, [location.latitude, location.longitude, resolvedCoordinates.source])
   const { data: liveWeather, error: weatherError, isLoading: weatherLoading, isValidating: weatherValidating, mutate: mutateWeather } = useSWR(
     weatherKey,
-    () => forecastSource.getWeatherForecast(),
+    () => forecastSource?.getWeatherForecast() ?? Promise.reject(new Error('DENODL no ha informado las coordenadas de la sonda.')),
     { refreshInterval: 15 * 60 * 1000, revalidateOnFocus: true },
   )
   const refreshWeather = async () => {
     setWeatherManuallyRefreshing(true)
     setWeatherRefreshError(null)
     try {
+      if (!forecastSource) throw new Error('DENODL no ha informado las coordenadas de la sonda.')
       const refreshedForecast = await forecastSource.getWeatherForecast(true)
       await mutateWeather(refreshedForecast, { revalidate: false })
     } catch (error) {
@@ -397,7 +396,7 @@ export function SmartSoilDashboard({ initialProbeId }: { initialProbeId: string 
       </nav>
       <div className="side-section-label second-label">GESTIÓN</div>
       <nav className="side-nav" aria-label="Gestión"><a className={`nav-item ${activeView === 'parcelas' ? 'nav-active' : ''}`} href="#parcelas-view" onClick={(event) => { event.preventDefault(); navigateToView('parcelas') }}><span className="nav-icon"><MapPin size={17} /></span>Mis parcelas{activeView === 'parcelas' && <span className="active-dot" />}</a><a className={`nav-item ${activeView === 'sensores' ? 'nav-active' : ''}`} href="#sensores-view" onClick={(event) => { event.preventDefault(); navigateToView('sensores') }}><span className="nav-icon"><Radio size={17} /></span>Sensores{activeView === 'sensores' && <span className="active-dot" />}</a><a className={`nav-item ${activeView === 'informes' ? 'nav-active' : ''}`} href="#informes-view" onClick={(event) => { event.preventDefault(); navigateToView('informes') }}><span className="nav-icon"><Activity size={17} /></span>Informes{activeView === 'informes' && <span className="active-dot" />}</a></nav>
-      <div className="sidebar-bottom"><div className="connection-card"><span className="connection-pulse"><Radio size={14} /></span><div><strong>Sondas configuradas</strong><small>{probeOptions.length} dispositivos · {hydroBallData?.source === 'denodl' ? 'lecturas recibidas' : 'sin lectura real'}</small></div><i className={hydroBallData?.source === 'denodl' ? 'connection-online' : 'connection-offline'} /></div><div className="profile-row"><div className="avatar">ES</div><div><strong>Enrique Santisteban</strong><small>Administrador</small></div><MoreHorizontal size={18} /></div></div>
+      <div className="sidebar-bottom"><div className="connection-card"><span className="connection-pulse"><Radio size={14} /></span><div><strong>Sondas configuradas</strong><small>{probeOptions.length} dispositivos · {hydroBallData?.source === 'denodl' ? 'lecturas recibidas' : 'sin lectura real'}</small></div><i className={hydroBallData?.source === 'denodl' ? 'connection-online' : 'connection-offline'} /></div><AdminSessionControls name={account.name} email={account.email} /></div>
     </aside>
     <div className="main-area">
       {mobileNav && <button className="sidebar-backdrop" aria-label="Cerrar menú" onClick={() => setMobileNav(false)} />}

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { demoDenodlSnapshot, fetchDenodlSnapshot } from '@/lib/denodl'
-import { hydroBallProbes } from '@/lib/smartsoil-data'
+import { requireAdmin } from '@/lib/authz'
+import { fetchDenodlProbeCatalog, fetchDenodlSnapshot } from '@/lib/denodl'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -12,15 +12,18 @@ function parseDate(value: string | null): string | null {
 }
 
 export async function GET(request: Request) {
+  const denied = await requireAdmin()
+  if (denied) return denied
+
   const parameters = new URL(request.url).searchParams
   const requestedFrom = parameters.get('datetimeFrom')
   const requestedTo = parameters.get('datetimeTo')
   const requestedProbeId = parameters.get('probeId')?.trim()
   const configuredProbeId = process.env.DENODL_DEVICE_ID?.trim()
-  const probeId = requestedProbeId || configuredProbeId || hydroBallProbes[0].id
+  const probes = await fetchDenodlProbeCatalog().catch(() => [])
+  const probeId = requestedProbeId || configuredProbeId || probes[0]?.id
   const allowedProbeIds = new Set([
-    ...hydroBallProbes.map((probe) => probe.id),
-    ...(configuredProbeId ? [configuredProbeId] : []),
+    ...probes.map((probe) => probe.id),
   ])
   const now = new Date()
   const datetimeTo = requestedTo ? parseDate(requestedTo) : now.toISOString()
@@ -29,14 +32,15 @@ export async function GET(request: Request) {
   if (!datetimeFrom || !datetimeTo || new Date(datetimeFrom) >= new Date(datetimeTo)) {
     return NextResponse.json({ error: 'datetimeFrom y datetimeTo deben ser fechas válidas y datetimeFrom debe ser anterior a datetimeTo.' }, { status: 400 })
   }
-  if (!/^\d+$/.test(probeId) || !allowedProbeIds.has(probeId)) {
+  if (!probeId || !/^\d+$/.test(probeId) || !allowedProbeIds.has(probeId)) {
     return NextResponse.json({ error: 'La sonda solicitada no está configurada.' }, { status: 400 })
   }
 
   try {
     const snapshot = await fetchDenodlSnapshot(datetimeFrom, datetimeTo, probeId)
+    if (snapshot.source !== 'denodl') return NextResponse.json({ error: 'DENODL no devolvió datos reales para esta sonda.' }, { status: 502 })
     return NextResponse.json(snapshot, { headers: { 'Cache-Control': 'no-store' } })
   } catch {
-    return NextResponse.json(demoDenodlSnapshot(), { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json({ error: 'No se pudieron cargar las lecturas desde DENODL.' }, { status: 502 })
   }
 }

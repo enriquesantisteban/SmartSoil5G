@@ -30,7 +30,8 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
     for (const probe of probes) {
       const searchable = searchKey(`${probe.farm} ${probe.plot} ${probe.crop} ${probe.name}`)
       if (query && !searchable.includes(query)) continue
-      groups.set(probe.farm, [...(groups.get(probe.farm) ?? []), probe])
+      const farmAndCrop = `${probe.farm} · ${probe.crop}`
+      groups.set(farmAndCrop, [...(groups.get(farmAndCrop) ?? []), probe])
     }
 
     return [...groups.entries()]
@@ -77,7 +78,7 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
   }
 
   const selectedLabel = selectedProbe
-    ? `${selectedProbe.farm} · ${selectedProbe.plot} · ${selectedProbe.crop} · ${selectedProbe.name}`
+    ? `${selectedProbe.farm} · ${selectedProbe.crop} · ${selectedProbe.name}`
     : 'No hay parcelas disponibles'
 
   return (
@@ -95,11 +96,11 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
       >
         <span className="farm-parcel-trigger-icon"><MapPin size={17} aria-hidden="true" /></span>
         <span className="farm-parcel-trigger-copy">
-          <small>FINCA · PARCELA ACTIVA</small>
+          <small>FINCA · CULTIVO ACTIVO</small>
           <strong title={selectedLabel}>
-            {selectedProbe ? <>{selectedProbe.farm}<i> · </i>{selectedProbe.plot}</> : 'No hay parcelas disponibles'}
+            {selectedProbe ? <>{selectedProbe.farm}<i> · </i>{selectedProbe.crop}</> : 'No hay sondas HydroBall'}
           </strong>
-          {selectedProbe && <span title={`${selectedProbe.crop} · ${selectedProbe.name}`}>{selectedProbe.crop} · {selectedProbe.name}</span>}
+          {selectedProbe && <span title={selectedProbe.name}>{selectedProbe.name}</span>}
         </span>
         <ChevronDown className="farm-parcel-trigger-chevron" size={16} aria-hidden="true" />
       </button>
@@ -108,8 +109,8 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
         <div className="farm-parcel-popover" id="farm-parcel-popover" role="dialog" aria-label="Seleccionar finca y parcela">
           <div className="farm-parcel-popover-heading">
             <div>
-              <strong>Selecciona una parcela</strong>
-              <span>{probes.length} parcelas disponibles</span>
+              <strong>Selecciona una sonda HydroBall</strong>
+              <span>{probes.length} sondas disponibles</span>
             </div>
             <MapPin size={16} aria-hidden="true" />
           </div>
@@ -127,13 +128,13 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
               <kbd>ESC</kbd>
             </label>
           )}
-          <div className="farm-parcel-options" role="listbox" aria-label="Parcelas">
-            {groupedProbes.length ? groupedProbes.map(([farm, farmProbes]) => (
-              <div className="farm-parcel-group" role="group" aria-label={farm} key={farm}>
-                <div className="farm-parcel-group-label"><span>{farm}</span><small>{farmProbes.length}</small></div>
+          <div className="farm-parcel-options" role="listbox" aria-label="Sondas HydroBall">
+            {groupedProbes.length ? groupedProbes.map(([farmAndCrop, farmProbes]) => (
+              <div className="farm-parcel-group" role="group" aria-label={farmAndCrop} key={farmAndCrop}>
+                <div className="farm-parcel-group-label"><span>{farmAndCrop}</span><small>{farmProbes.length}</small></div>
                 {farmProbes.map((probe) => {
                   const active = probe.id === selectedProbeId
-                  const optionLabel = `${probe.farm} · ${probe.plot} · ${probe.crop} · ${probe.name}`
+                  const optionLabel = `${probe.farm} · ${probe.crop} · ${probe.name}`
                   return (
                     <button
                       type="button"
@@ -145,8 +146,8 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
                       onClick={() => selectProbe(probe.id)}
                     >
                       <span className="farm-parcel-option-copy">
-                        <strong>{probe.plot}</strong>
-                        <small>{probe.crop}<i> · </i>{probe.name}</small>
+                        <strong>{probe.name}</strong>
+                        <small>{probe.plot ? `${probe.plot} · ` : ''}ID ${probe.id}</small>
                       </span>
                       {active && <Check size={17} aria-hidden="true" />}
                     </button>
