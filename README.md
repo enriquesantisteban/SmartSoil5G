@@ -109,3 +109,11 @@ Configura en Vercel: `AUTH_SECRET` (secreto aleatorio largo), `AUTH_TRUST_HOST=t
 Para dar de alta a alguien, entra como admin en `/admin/usuarios`, indica nombre, correo, una o varias fincas (separadas por coma, usando el nombre exacto de HydroBall) y permiso. La contraseña es opcional; si no se define, esa cuenta solo podrá entrar con Google y el correo verificado coincidente. Si el usuario ya existe, guardar su mismo correo actualiza las fincas y el permiso; contraseña vacía conserva su contraseña. `read` permite consulta; `write` y `read_write` permiten las rutas de escritura cuando existan. Los administradores de `ADMIN_EMAILS` tienen acceso completo sin registro en la tabla.
 
 La API REST de Supabase se consulta con rol de servicio desde el backend. Si faltan variables o falla la base, la autenticación no concede permisos.
+
+## Inicio de sesión y configuración de despliegue
+
+Google OAuth y correo/contraseña usan Auth.js y la misma sesión JWT. El correo verificado de Google debe estar en `ADMIN_EMAILS` o tener un registro en `public.users`. El acceso por contraseña requiere un registro con `password_hash`; tanto el rol `admin` de la base como la lista `ADMIN_EMAILS` conceden el rol admin. Las rutas `/admin` y sus API vuelven a comprobar ese rol en el servidor.
+
+Variables para Vercel: `AUTH_SECRET`, `AUTH_TRUST_HOST=true`, `ADMIN_EMAILS`, `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`. Para habilitar Google OAuth, configura también `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`. La base Supabase requiere el esquema `database/auth-schema.sql`. Las claves OAuth y la service role key son solo de servidor; no uses prefijo `NEXT_PUBLIC_`.
+
+En Google Cloud Console, usa un cliente OAuth de tipo aplicación web. Registra como URI de redirección autorizada, exactamente, `https://<dominio>/api/auth/callback/google` para cada dominio de producción usado. Para desarrollo local, registra `http://localhost:3000/api/auth/callback/google`. Si se configura el campo de origen JavaScript autorizado, usa solo el origen (`https://<dominio>` o `http://localhost:3000`), sin la ruta callback. Google requiere que el URI de redirección coincida exactamente con el enviado por la aplicación ([documentación de Google](https://developers.google.com/identity/protocols/oauth2/web-server)).

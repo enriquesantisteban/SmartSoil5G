@@ -33,7 +33,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!verified || !user.email) return false
         return isAdminEmail(user.email) || Boolean(await getUserByEmail(user.email))
       }
-      return true
+      if (account?.provider === 'credentials') return Boolean(user.email)
+      return false
     },
     async jwt({ token, user }) {
       if (user?.email) token.email = user.email

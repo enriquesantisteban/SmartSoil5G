@@ -18,9 +18,12 @@ export default auth((request) => {
 
   if (!session) return NextResponse.redirect(new URL('/login', request.url))
   if (session.user.role === 'unauthorized') return NextResponse.redirect(new URL('/sin-permisos', request.url))
+  if (path.startsWith('/admin') && session.user.role !== 'admin') {
+    return NextResponse.redirect(new URL('/', request.url))
+  }
   return NextResponse.next()
 })
 
 export const config = {
-  matcher: ['/((?!api/|_next/static|_next/image|favicon.ico|icon.png|logo.png|logo_pdf.png|manifest.webmanifest).*)'],
+  matcher: ['/((?!login$|api/|_next/static|_next/image|favicon.ico|icon.png|logo.png|logo_pdf.png|manifest.webmanifest).*)'],
 }

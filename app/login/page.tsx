@@ -1,45 +1,58 @@
 import { redirect } from 'next/navigation'
+import type { Session } from 'next-auth'
 import { auth } from '@/auth'
 import { GoogleSignInButton } from '@/components/google-sign-in-button'
 import { PasswordSignInForm } from '@/components/password-sign-in-form'
 
 export const dynamic = 'force-dynamic'
 
-export default async function LoginPage() {
-  const missingConfiguration = [
-    ['AUTH_SECRET', process.env.AUTH_SECRET],
-  ].filter(([, value]) => !value?.trim()).map(([name]) => name)
-  const configurationHint = process.env.VERCEL
-    ? 'Comprueba que estén asignadas al entorno de este despliegue en Vercel y vuelve a desplegar.'
-    : 'Las variables de Vercel no se cargan en local. Añádelas a .env.local o ejecuta vercel env pull .env.local y reinicia el servidor.'
+function configurationMessage(isVercel: boolean) {
+  return isVercel
+    ? 'Revisa las variables de entorno del proyecto y del entorno de este despliegue en Vercel.'
+    : 'Añade las variables necesarias a .env.local y reinicia el servidor.'
+}
 
-  if (missingConfiguration.length) {
-    return (
-      <main className="auth-screen">
-        <section className="auth-card">
-          <div className="auth-logo-panel"><img src="/logo_pdf.png" alt="Logo SmartSoil 5G" className="auth-logo" /></div>
-          <p className="auth-kicker">CONFIGURACIÓN PENDIENTE</p>
-          <h1>Acceso con Google no disponible</h1>
-          <p className="auth-description">Faltan estas variables de entorno: {missingConfiguration.join(', ')}.</p>
-          <small className="auth-footnote">{configurationHint} No compartas los secretos OAuth.</small>
-        </section>
-      </main>
-    )
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
+  const { error } = await searchParams
+  const hasSecret = Boolean(process.env.AUTH_SECRET?.trim())
+  const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim())
+  const databaseEnabled = Boolean(process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())
+  const credentialsEnabled = databaseEnabled
+  const canSignIn = hasSecret && (googleEnabled || credentialsEnabled)
+  let sessionCheckUnavailable = false
+
+  if (hasSecret) {
+    let session: Session | null = null
+    try {
+      session = await auth()
+    } catch {
+      sessionCheckUnavailable = true
+    }
+    if (session) redirect(session.user.role === 'unauthorized' ? '/sin-permisos' : '/')
   }
-
-  const session = await auth()
-  if (session) redirect(session.user.role === 'unauthorized' ? '/sin-permisos' : '/')
 
   return (
     <main className="auth-screen">
-      <section className="auth-card">
-        <div className="auth-logo-panel"><img src="/logo_pdf.png" alt="Logo SmartSoil 5G" className="auth-logo" /></div>
+      <section className="auth-card" aria-labelledby="login-title">
+        <div className="auth-logo-panel"><img src="/logo_pdf.png" alt="SmartSoil 5G" className="auth-logo" /></div>
         <p className="auth-kicker">ACCESO SEGURO</p>
-        <h1>Inicia sesión</h1>
-        <p className="auth-description">Accede con tu cuenta de Google o con el correo y contraseña que te ha asignado el administrador.</p>
-        {process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && <GoogleSignInButton />}
-        <PasswordSignInForm />
-        <small className="auth-footnote">Si no tienes permisos asignados, contacta con el administrador de SmartSoil 5G.</small>
+        <h1 id="login-title">Inicia sesión</h1>
+        <p className="auth-description">Entra a tu espacio de trabajo con la cuenta autorizada para tu finca.</p>
+
+        {error && <p className="auth-notice auth-notice-error" role="alert">No se pudo completar el inicio de sesión. Comprueba la cuenta autorizada y vuelve a intentarlo.</p>}
+        {!hasSecret && <p className="auth-notice" role="status">El acceso no está configurado porque falta AUTH_SECRET. {configurationMessage(Boolean(process.env.VERCEL))}</p>}
+        {sessionCheckUnavailable && <p className="auth-notice auth-notice-error" role="alert">No se pudo comprobar la sesión. Revisa la conexión con Supabase y la configuración de autenticación.</p>}
+
+        {canSignIn && <div className="auth-methods">
+          {googleEnabled && <GoogleSignInButton />}
+          {googleEnabled && credentialsEnabled && <div className="auth-divider"><span>o con correo y contraseña</span></div>}
+          {credentialsEnabled && <PasswordSignInForm />}
+          {!googleEnabled && credentialsEnabled && <small className="auth-footnote">El acceso con Google no está configurado en este entorno.</small>}
+          {googleEnabled && !databaseEnabled && <small className="auth-footnote">Las cuentas fuera de ADMIN_EMAILS necesitan Supabase para comprobar su rol y permisos.</small>}
+        </div>}
+
+        {hasSecret && !googleEnabled && !credentialsEnabled && <p className="auth-notice" role="status">No hay métodos de acceso configurados. Para habilitar correo y contraseña, configura SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY. {configurationMessage(Boolean(process.env.VERCEL))}</p>}
+        <small className="auth-footnote">Solo las cuentas incluidas en la lista de administradores o autorizadas en SmartSoil 5G pueden acceder.</small>
       </section>
     </main>
   )

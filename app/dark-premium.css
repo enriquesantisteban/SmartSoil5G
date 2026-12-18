@@ -7054,3 +7054,68 @@ h1,
     transition-duration: .01ms;
   }
 }
+
+/* Authentication pages use the same palette and surfaces as the dashboard. */
+.auth-screen {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: clamp(18px, 4vw, 36px);
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--primary) 8%, transparent), transparent 34rem), var(--background);
+  color: var(--foreground);
+}
+.auth-card {
+  width: min(100%, 440px);
+  display: grid;
+  justify-items: stretch;
+  gap: 0;
+  padding: clamp(26px, 5vw, 40px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--card) 96%, transparent);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 26%), 0 1px 2px rgb(0 0 0 / 18%);
+  text-align: left;
+}
+.auth-logo-panel { justify-items: start; margin-bottom: 22px; }
+.auth-logo { width: min(100%, 210px); margin: 0; }
+.auth-kicker { margin: 0 0 7px; color: var(--primary); font-size: 10px; font-weight: 700; letter-spacing: 1.5px; }
+.auth-card h1 { margin: 0; color: var(--foreground); font-size: 25px; letter-spacing: -.5px; line-height: 1.25; }
+.auth-description { max-width: 360px; margin: 9px 0 23px; color: var(--muted-foreground); font-size: 13px; line-height: 1.6; }
+.auth-methods { display: grid; gap: 0; width: 100%; }
+.google-sign-in-button, .auth-secondary-button {
+  min-height: 46px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 650;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, opacity 160ms ease;
+}
+.google-sign-in-button { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(0 0 0 / 12%); }
+.google-sign-in-button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--primary) 55%, var(--border)); background: var(--secondary); }
+.auth-secondary-button { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
+.auth-secondary-button:hover:not(:disabled) { filter: brightness(1.07); box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 18%, transparent); }
+.google-sign-in-button:disabled, .auth-secondary-button:disabled { opacity: .65; cursor: wait; }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 19px 0; color: var(--muted-foreground); font-size: 10px; white-space: nowrap; }
+.auth-divider::before, .auth-divider::after { content: ''; height: 1px; flex: 1; background: var(--border); }
+.password-login-form { display: grid; gap: 13px; width: 100%; text-align: left; }
+.password-login-form label { display: grid; gap: 6px; color: var(--foreground); font-size: 11px; font-weight: 550; }
+.password-login-form input { width: 100%; min-height: 43px; padding: 0 11px; border: 1px solid var(--input); border-radius: 8px; background: var(--background); color: var(--foreground); font: inherit; font-size: 12px; }
+.password-login-form input::placeholder { color: var(--muted-foreground); }
+.password-login-form input:disabled { opacity: .65; }
+.auth-error { display: block; margin-top: 9px; color: var(--destructive); font-size: 11px; line-height: 1.5; text-align: left; }
+.auth-notice { margin: 0 0 15px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--secondary); color: var(--muted-foreground); font-size: 11px; line-height: 1.5; }
+.auth-notice-error { border-color: color-mix(in srgb, var(--destructive) 38%, var(--border)); color: var(--destructive); }
+.auth-footnote { display: block; margin: 19px 0 0; color: var(--muted-foreground); font-size: 10px; line-height: 1.55; }
+.auth-card > .auth-methods + .auth-footnote { margin-top: 18px; }
+@media (max-width: 520px) {
+  .auth-screen { align-items: start; padding: 16px; }
+  .auth-card { margin: auto 0; border-radius: 14px; }
+  .auth-logo-panel { margin-bottom: 19px; }
+}
