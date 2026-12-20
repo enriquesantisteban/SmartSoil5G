@@ -40,19 +40,18 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <p className="auth-description">Entra a tu espacio de trabajo con la cuenta autorizada para tu finca.</p>
 
         {error && <p className="auth-notice auth-notice-error" role="alert">No se pudo completar el inicio de sesión. Comprueba la cuenta autorizada y vuelve a intentarlo.</p>}
-        {!hasSecret && <p className="auth-notice" role="status">El acceso no está configurado porque falta AUTH_SECRET. {configurationMessage(Boolean(process.env.VERCEL))}</p>}
-        {sessionCheckUnavailable && <p className="auth-notice auth-notice-error" role="alert">No se pudo comprobar la sesión. Revisa la conexión con Supabase y la configuración de autenticación.</p>}
+        {!hasSecret && <p className="auth-notice" role="status">El acceso no está configurado en este entorno. {configurationMessage(Boolean(process.env.VERCEL))}</p>}
+        {sessionCheckUnavailable && <p className="auth-notice auth-notice-error" role="alert">No se pudo comprobar la sesión. Revisa la conexión e inténtalo de nuevo.</p>}
 
         {canSignIn && <div className="auth-methods">
           {googleEnabled && <GoogleSignInButton />}
           {googleEnabled && credentialsEnabled && <div className="auth-divider"><span>o con correo y contraseña</span></div>}
           {credentialsEnabled && <PasswordSignInForm />}
           {!googleEnabled && credentialsEnabled && <small className="auth-footnote">El acceso con Google no está configurado en este entorno.</small>}
-          {googleEnabled && !databaseEnabled && <small className="auth-footnote">Las cuentas fuera de ADMIN_EMAILS necesitan Supabase para comprobar su rol y permisos.</small>}
         </div>}
 
-        {hasSecret && !googleEnabled && !credentialsEnabled && <p className="auth-notice" role="status">No hay métodos de acceso configurados. Para habilitar correo y contraseña, configura SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY. {configurationMessage(Boolean(process.env.VERCEL))}</p>}
-        <small className="auth-footnote">Solo las cuentas incluidas en la lista de administradores o autorizadas en SmartSoil 5G pueden acceder.</small>
+        {hasSecret && !googleEnabled && !credentialsEnabled && <p className="auth-notice" role="status">No hay métodos de acceso configurados en este entorno. {configurationMessage(Boolean(process.env.VERCEL))}</p>}
+        <small className="auth-footnote">Solo pueden acceder las cuentas autorizadas para tu finca. Si la tuya no entra, pide acceso al administrador.</small>
       </section>
     </main>
   )
