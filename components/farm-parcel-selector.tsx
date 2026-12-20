@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, MapPin, Search } from 'lucide-react'
 import type { HydroBallProbe } from '@/lib/smartsoil-data'
+import { joinLabelParts, probeCropLabel } from '@/lib/display-labels'
 
 type FarmParcelSelectorProps = {
   probes: HydroBallProbe[]
@@ -30,7 +31,7 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
     for (const probe of probes) {
       const searchable = searchKey(`${probe.farm} ${probe.plot} ${probe.crop} ${probe.name}`)
       if (query && !searchable.includes(query)) continue
-      const farmAndCrop = `${probe.farm} · ${probe.crop}`
+      const farmAndCrop = joinLabelParts([probe.farm, probeCropLabel(probe)]) || probe.name
       groups.set(farmAndCrop, [...(groups.get(farmAndCrop) ?? []), probe])
     }
 
@@ -78,7 +79,7 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
   }
 
   const selectedLabel = selectedProbe
-    ? `${selectedProbe.farm} · ${selectedProbe.crop} · ${selectedProbe.name}`
+    ? joinLabelParts([selectedProbe.farm, probeCropLabel(selectedProbe), selectedProbe.name])
     : 'No hay parcelas disponibles'
 
   return (
@@ -98,7 +99,7 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
         <span className="farm-parcel-trigger-copy">
           <small>FINCA · CULTIVO ACTIVO</small>
           <strong title={selectedLabel}>
-            {selectedProbe ? <>{selectedProbe.farm}<i> · </i>{selectedProbe.crop}</> : 'No hay sondas HydroBall'}
+            {selectedProbe ? joinLabelParts([selectedProbe.farm, probeCropLabel(selectedProbe)]) : 'No hay sondas HydroBall'}
           </strong>
           {selectedProbe && <span title={selectedProbe.name}>{selectedProbe.name}</span>}
         </span>
@@ -134,7 +135,7 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
                 <div className="farm-parcel-group-label"><span>{farmAndCrop}</span><small>{farmProbes.length}</small></div>
                 {farmProbes.map((probe) => {
                   const active = probe.id === selectedProbeId
-                  const optionLabel = `${probe.farm} · ${probe.crop} · ${probe.name}`
+                  const optionLabel = joinLabelParts([probe.farm, probeCropLabel(probe), probe.name])
                   return (
                     <button
                       type="button"
