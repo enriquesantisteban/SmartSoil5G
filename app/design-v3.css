@@ -917,3 +917,233 @@ body.printing-report .mobile-bottom-nav { display: none !important; }
 .schedule-day-accordion { display: grid; }
 .report-chart-section, .report-parcels-table, .report-recommendations { min-width: 0; }
 .weather-condition-partly { color: #c47f10; } .weather-condition-moon-cloud { color: #54679b; }
+
+/* ============================================================
+   v4 · Pulido: sin tarjetas verdes, iconos sin solapes,
+   navegación móvil única abajo (sin sidebar en móvil)
+   ============================================================ */
+
+/* Iconos: tamaño propio, nunca encogidos ni pisando texto */
+svg { flex: none; }
+.nav-icon svg, .metric-icon svg, .view-icon svg, .summary-icon svg,
+.farm-parcel-trigger-icon svg, .connection-pulse svg, .chat-avatar svg,
+.chat-bot-icon svg, .apple-indicator-icon svg, .farm-pin svg { display: block; }
+.metric-context, .metric-label, .sensor-identity h3, .sensor-identity p,
+.farm-parcel-breadcrumb, .notification-item strong, .notification-item p,
+.advice-line strong, .advice-line p, .indicator-row span,
+.apple-agronomic-card span, .chat-context strong { min-width: 0; overflow-wrap: anywhere; }
+
+/* Icono meteorológico compuesto (sol/nube, luna/nube): capas dentro de su caja */
+.weather-condition {
+  position: relative; display: inline-block; flex: none;
+  width: 1.4em; height: 1.4em; vertical-align: middle; overflow: visible;
+}
+.weather-condition > svg { display: block; }
+.weather-condition-partly, .weather-condition-moon-cloud { width: auto; height: auto; }
+.weather-condition-partly > svg, .weather-condition-moon-cloud > svg { position: absolute; }
+.weather-condition-partly .weather-icon-sun, .weather-condition-moon-cloud .weather-icon-moon { top: 0; left: 0; }
+.weather-condition-partly .weather-icon-cloud, .weather-condition-moon-cloud .weather-icon-cloud { right: 0; bottom: 0; }
+
+/* --- Fuera fondos verdes de tarjetas: crema con acento puntual --- */
+/* Estadísticas: la métrica primaria (humedad) ya no es una tarjeta pino */
+.stats-workspace .interactive-metric {
+  display: block; position: relative; padding: 0; min-height: 0;
+  background: transparent; border: 0; box-shadow: none;
+}
+.stats-workspace .metric-card-toggle {
+  display: grid; grid-template-columns: 42px minmax(0, 1fr); grid-template-rows: auto auto;
+  column-gap: 12px; row-gap: 3px; align-content: center; width: 100%; min-height: 104px;
+  padding: 16px 58px 16px 16px; text-align: left;
+  border: 1.5px solid var(--v3-line-soft); border-radius: 16px;
+  background: var(--v3-card); color: var(--v3-ink); cursor: pointer;
+}
+.stats-workspace .metric-card-toggle > svg {
+  grid-column: 1; grid-row: 1 / 3; align-self: center;
+  width: 42px; height: 42px; padding: 10px; border-radius: 13px;
+  background: var(--v3-green-soft); color: var(--v3-green);
+}
+.stats-workspace .metric-card-toggle > span {
+  grid-column: 2; grid-row: 1; font-size: 11.5px; font-weight: 800;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--v3-ink-2); line-height: 1.3;
+}
+.stats-workspace .metric-card-toggle > strong {
+  grid-column: 2; grid-row: 2; font-size: 23px; line-height: 1.1;
+  color: var(--v3-pine); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.stats-workspace .metric-card-toggle > strong small { font-size: 12px; color: var(--v3-muted); font-weight: 650; }
+.stats-workspace .interactive-metric.metric-primary .metric-card-toggle,
+.metric-primary .metric-card-toggle {
+  background: var(--v3-card); border-color: var(--v3-green);
+  box-shadow: inset 6px 0 0 var(--v3-green), 0 0 0 2px rgb(30 122 76 / 16%);
+  color: var(--v3-ink);
+}
+.metric-primary .metric-card-toggle span, .metric-primary .metric-card-toggle small { color: var(--v3-ink-2); }
+.metric-primary .metric-card-toggle strong { color: var(--v3-pine); }
+.stats-workspace .interactive-metric.metric-comparison .metric-card-toggle,
+.metric-comparison .metric-card-toggle {
+  background: var(--v3-card); border-color: var(--v3-terra);
+  box-shadow: inset 6px 0 0 var(--v3-terra);
+}
+.metric-compare-toggle { top: 12px; right: 12px; z-index: 2; }
+
+/* Tiempo: tarjeta actual crema/azul suave, no verde azulado oscuro */
+.apple-current-card {
+  background: linear-gradient(150deg, #fdfaf0, var(--v3-blue-soft));
+  border-color: var(--v3-line-soft); color: var(--v3-ink);
+}
+.apple-current-location strong { color: var(--v3-pine); }
+.apple-current-location span { color: var(--v3-ink-2); }
+.apple-current-location svg { color: var(--v3-terra); }
+.apple-current-main strong { color: var(--v3-pine); }
+.apple-current-main span { color: var(--v3-ink-2); }
+.apple-current-range { color: var(--v3-ink-2); }
+.weather-irrigation-guidance, .apple-irrigation-card {
+  background: var(--v3-card); border: 1.5px solid var(--v3-line-soft);
+  border-left: 8px solid var(--v3-blue); color: var(--v3-ink);
+}
+.apple-agronomic-card > div, .conditions-agronomy-row {
+  display: flex; align-items: center; gap: 12px; padding: 12px 0;
+  border-bottom: 1px solid var(--v3-line-soft);
+}
+.apple-agronomic-card > div:last-child { border-bottom: 0; }
+.apple-agronomic-card > div > span:nth-child(2) { flex: 1; min-width: 0; font-weight: 700; }
+.apple-indicator-icon {
+  display: grid; place-items: center; width: 38px; height: 38px; flex: none;
+  border-radius: 12px; background: var(--v3-blue-soft); color: var(--v3-blue);
+}
+.apple-indicator-soil { background: var(--v3-green-soft); color: var(--v3-green); }
+.apple-indicator-temperature { background: var(--v3-terra-soft); color: var(--v3-terra); }
+.apple-indicator-window { background: var(--v3-amber-soft); color: var(--v3-amber); }
+.apple-indicator-state.state-good { background: var(--v3-green-soft); color: var(--v3-green); }
+.apple-hour-strip > button, .weather-hour-strip-item { min-width: 82px; }
+.apple-hour-strip time, .apple-hour-strip strong { white-space: nowrap; }
+.apple-daily-list > button { min-width: 0; }
+.apple-daily-list > button > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Parcelas: banner de cultivo crema, no pino */
+.parcel-crop-banner {
+  background: var(--v3-card-2); border: 1.5px solid var(--v3-line-soft);
+  border-left: 8px solid var(--v3-green); color: var(--v3-ink);
+}
+.parcel-crop-banner small { color: var(--v3-terra); }
+.parcel-crop-banner strong { color: var(--v3-pine); }
+.parcel-crop-banner > div { flex: 1; min-width: 0; }
+.parcel-crop-banner .crop-status { margin-left: auto; flex: none; }
+
+/* Recomendaciones / consejos: crema con borde de acento */
+.advice-summary, .field-advice, .ai-recommendation {
+  background: var(--v3-card-2); border: 1.5px solid var(--v3-line-soft);
+  border-left: 8px solid var(--v3-green); color: var(--v3-ink);
+}
+.ai-recommendation > strong { color: var(--v3-pine); }
+.chat-context { background: var(--v3-card-2); border-bottom: 1.5px solid var(--v3-line-soft); }
+.summary-icon { background: var(--v3-green-soft); color: var(--v3-green); }
+
+/* Cabeceras de tabla y pastillas: crema, verde solo en texto/borde */
+.responsive-table th, .chat-table th {
+  background: var(--v3-card-2); color: var(--v3-pine);
+  border-bottom: 2px solid var(--v3-line);
+}
+.range-pill { background: var(--v3-card); border: 1.5px solid var(--v3-line); color: var(--v3-pine); }
+.farm-parcel-popover-heading { background: var(--v3-card-2); color: var(--v3-ink); border-bottom: 1.5px solid var(--v3-line-soft); }
+.farm-parcel-popover-heading strong { color: var(--v3-pine); }
+.farm-parcel-popover-heading span { color: var(--v3-muted); }
+.farm-parcel-trigger-icon { background: var(--v3-green-soft); color: var(--v3-green); }
+
+/* Activos de pestañas/filtros: lima con texto pino (pastilla, no bloque verde) */
+.summary-tab-active, .summary-tab[aria-selected="true"],
+.horizon-toggle button.selected,
+.sensor-quick-filters button.active {
+  background: var(--v3-lime); color: var(--v3-pine);
+  border-color: var(--v3-lime); box-shadow: none;
+}
+.sensor-quick-filters button.active .sensor-filter-count { background: var(--v3-card); color: var(--v3-pine); }
+.apple-temperature-toggle button.active, .conditions-temperature-toggle button.active {
+  background: var(--v3-lime); color: var(--v3-pine); border-radius: 9px;
+}
+
+/* Botones primarios pequeños: terracota en vez de bloque pino */
+.simulator-run, .auth-secondary-button { background: var(--v3-terra); border-color: var(--v3-terra); color: #fff; }
+.simulator-run:hover, .auth-secondary-button:hover { background: #a8481f; }
+.outline-button:hover, .small-action:hover, .sensor-open-button:hover {
+  background: var(--v3-green-soft); color: var(--v3-pine); border-color: var(--v3-green);
+}
+
+/* Asistente: cabecera crema, burbuja de usuario terracota suave */
+.chat-header { background: var(--v3-card-2); color: var(--v3-ink); border-bottom: 1.5px solid var(--v3-line-soft); }
+.chat-header strong { color: var(--v3-pine); }
+.chat-header small { color: var(--v3-muted); }
+.chat-header button { border-color: var(--v3-line); color: var(--v3-ink); }
+.chat-avatar, .chat-bot-icon { background: var(--v3-terra-soft); color: var(--v3-terra); }
+.chat-user .chat-markdown { background: var(--v3-terra-soft); border-color: #f0d2bd; color: var(--v3-ink); }
+.chat-user .chat-markdown-heading { color: var(--v3-pine); }
+.chat-message > span { flex: none; }
+.chat-suggestions button svg { flex: none; }
+
+/* Iconos absolutos heredados: en flujo, con hueco propio */
+.view-icon { position: static; flex: none; }
+.irrigation-summary { padding: 20px; min-height: 0; }
+.current-weather { padding: 24px; min-height: 0; }
+.indicator-row svg { flex: none; color: var(--v3-green); }
+.indicator-row span { flex: 1; min-width: 0; }
+.indicator-row strong { flex: none; text-align: right; }
+.advice-line { align-items: flex-start; }
+.advice-line strong { display: grid; gap: 3px; min-width: 0; }
+.advice-line strong small { margin-left: 0; color: var(--v3-muted); }
+.advice-details summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; }
+.advice-details summary::-webkit-details-marker { display: none; }
+.metric-top { min-width: 0; }
+.metric-context { min-width: 0; overflow-wrap: anywhere; }
+.sensor-card-footer > * { min-width: 0; }
+.schedule-day-toggle > * { min-width: 0; }
+.schedule-day-label { overflow-wrap: anywhere; }
+.notification-item svg { flex: none; margin-top: 2px; }
+.notification-item > div { min-width: 0; }
+.farm-parcel-option-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.probe-status-copy > span, .probe-status-copy small { overflow-wrap: anywhere; }
+.history-heading > div { min-width: 0; }
+.history-controls { row-gap: 10px; }
+.history-date-range { min-width: 0; overflow-wrap: anywhere; }
+.ai-alert-list li svg, .ai-alert-list p svg { flex: none; margin-top: 2px; }
+.pore-conductivity-note svg, .sensor-saturation-warning svg { flex: none; margin-top: 2px; }
+.mini-weather svg, .weather-source svg, .map-open-link svg { flex: none; }
+.apple-weather-actions a svg, .apple-weather-actions button svg { flex: none; }
+.apple-current-location svg { flex: none; }
+.apple-current-location > div { min-width: 0; }
+.apple-current-main { min-width: 0; }
+.apple-current-main > div { min-width: 0; }
+
+/* Sesión móvil en la barra superior (la sidebar no existe en móvil) */
+.mobile-session { display: none; }
+
+/* ---------- Móvil: SOLO barra inferior, sin sidebar ni cajón ---------- */
+@media (max-width: 900px) {
+  .sidebar, .sidebar-backdrop, .menu-button { display: none !important; }
+  .main-area { margin-left: 0; }
+  .mobile-bottom-nav { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .mobile-bottom-nav button { min-height: 56px; padding: 7px 1px; font-size: 10px; gap: 2px; }
+  .mobile-bottom-nav button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mobile-bottom-nav button.is-active { background: var(--v3-lime); color: var(--v3-pine); }
+  .mobile-session { display: block; flex: none; }
+  .mobile-session .session-profile { padding: 0; gap: 0; }
+  .mobile-session .avatar, .mobile-session .session-profile > div:nth-child(2) { display: none; }
+  .mobile-session .session-sign-out {
+    width: 48px; height: 48px; margin-left: 0;
+    border: 1.5px solid var(--v3-line); border-radius: 15px;
+    background: var(--v3-card); color: var(--v3-pine);
+  }
+  .admin-users-link { left: 16px; }
+  .content-wrap { padding-bottom: 190px; }
+}
+@media (max-width: 560px) {
+  .mobile-bottom-nav { left: 8px; right: 8px; bottom: 8px; padding: 6px; border-radius: 20px; }
+  .mobile-bottom-nav button { font-size: 9.5px; min-height: 54px; }
+  .chat-launcher { bottom: 100px; right: 14px; }
+  .admin-users-link { bottom: 100px; left: 14px; }
+  .apple-daily-list > button { grid-template-columns: 74px 30px 36px minmax(40px, 1fr) 36px; gap: 8px; padding: 9px 6px; }
+  .stats-workspace .metric-card-toggle { min-height: 96px; padding: 14px 54px 14px 14px; }
+  .stats-workspace .metric-card-toggle > strong { font-size: 20px; }
+  .probe-status { flex-wrap: wrap; }
+  .summary-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .summary-tab { font-size: 11.5px; padding: 9px 6px; line-height: 1.3; }
+}

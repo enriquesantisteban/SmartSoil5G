@@ -747,11 +747,11 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
             {Array.from({ length: 9 }).map((_, index) => {
               const value = index * 3
               const y = chartBottom - (value / 24) * (chartBottom - chartTop)
-              return <g key={value}><line x1={chartLeft} x2={chartRight} y1={y} y2={y} stroke="rgba(255,255,255,.09)" strokeDasharray="4 8"/><text x="8" y={y + 4} fill="#91a5af" fontSize="11">{value}°</text></g>
+              return <g key={value}><line x1={chartLeft} x2={chartRight} y1={y} y2={y} stroke="#e0d7bf" strokeDasharray="4 8"/><text x="8" y={y + 4} fill="#5c6b5f" fontSize="11">{value}°</text></g>
             })}
             {[0, 6, 12, 18].map((hourIndex) => {
               const point = chartPoints[Math.min(hourIndex, chartPoints.length - 1)]
-              return point ? <g key={hourIndex}><line x1={point.x} x2={point.x} y1={chartTop} y2={chartBottom} stroke="rgba(255,255,255,.055)"/><text x={point.x} y="294" fill="#91a5af" fontSize="12" textAnchor="middle">{String(hourIndex).padStart(2, '0')}</text></g> : null
+              return point ? <g key={hourIndex}><line x1={point.x} x2={point.x} y1={chartTop} y2={chartBottom} stroke="#e8e0ca"/><text x={point.x} y="294" fill="#5c6b5f" fontSize="12" textAnchor="middle">{String(hourIndex).padStart(2, '0')}</text></g> : null
             })}
             {chartArea && <path d={chartArea} fill="url(#appleConditionsFill)"/>}
             {pastChartLine && <path d={pastChartLine} fill="none" stroke="#91a5af" strokeWidth="3" strokeDasharray="5 7" strokeLinecap="round" strokeLinejoin="round"/>}
@@ -1166,12 +1166,12 @@ export function LegacyWeatherView({ forecast, loading, validating, error, manual
           {Array.from({ length: 7 }).map((_, index) => {
             const hourIndex = hours.length <= 1 ? 0 : Math.round((index / 6) * (hours.length - 1))
             const point = chartPoints[hourIndex]
-            return <g key={`tick-${index}`}><text x={point?.x ?? chartLeft} y="294" fill="#91a5af" fontSize="12" textAnchor="middle">{formatHour(hours[hourIndex]?.time ?? `${String(index * 4).padStart(2, '0')}:00`)}</text></g>
+            return <g key={`tick-${index}`}><text x={point?.x ?? chartLeft} y="294" fill="#5c6b5f" fontSize="12" textAnchor="middle">{formatHour(hours[hourIndex]?.time ?? `${String(index * 4).padStart(2, '0')}:00`)}</text></g>
           })}
           {inspectedHourIndex !== null && chartPoints[inspectedHourIndex] && (() => {
             const point = chartPoints[inspectedHourIndex]
             return <g>
-              <line x1={point.x} x2={point.x} y1={chartTop} y2={chartBottom} stroke="#dff3ff" strokeWidth="2" strokeOpacity="0.82"/>
+              <line x1={point.x} x2={point.x} y1={chartTop} y2={chartBottom} stroke="#c65a2e" strokeWidth="2" strokeOpacity="0.82"/>
               <circle cx={point.x} cy={point.y} r="10" fill="#dff3ff" opacity="0.14"/>
               <circle cx={point.x} cy={point.y} r="5.5" fill="#fff4d6" stroke="#f1bb67" strokeWidth="3" filter="url(#weatherScrubGlow)"/>
             </g>
@@ -1325,11 +1325,11 @@ export function LegacyWeatherView({ forecast, loading, validating, error, manual
               {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((index) => {
                 const y = top + (index / 8) * (bottom - top)
                 const temperature = Math.round(maximum - (index / 8) * (maximum - minimum))
-                return <g key={index}><line x1={left} x2={right} y1={y} y2={y} stroke="rgba(255,255,255,.09)" strokeDasharray="4 8"/><text x="8" y={y + 4} fill="#91a5af" fontSize="11">{temperature}°</text></g>
+                return <g key={index}><line x1={left} x2={right} y1={y} y2={y} stroke="#e0d7bf" strokeDasharray="4 8"/><text x="8" y={y + 4} fill="#5c6b5f" fontSize="11">{temperature}°</text></g>
               })}
               {[0, 6, 12, 18, 23].map((hourIndex) => {
                 const point = points[Math.min(hourIndex, points.length - 1)]
-                return point ? <g key={hourIndex}><line x1={point.x} x2={point.x} y1={top} y2={bottom} stroke="rgba(255,255,255,.045)"/><text x={point.x} y="336" fill="#91a5af" fontSize="12" textAnchor="middle">{String(hourIndex).padStart(2, '0')}</text></g> : null
+                return point ? <g key={hourIndex}><line x1={point.x} x2={point.x} y1={top} y2={bottom} stroke="#e8e0ca"/><text x={point.x} y="336" fill="#5c6b5f" fontSize="12" textAnchor="middle">{String(hourIndex).padStart(2, '0')}</text></g> : null
               })}
               {points.slice(0, currentIndex).map((point, index) => {
                 const next = points[index + 1]
@@ -1337,10 +1337,10 @@ export function LegacyWeatherView({ forecast, loading, validating, error, manual
               })}
               {areaPath && <path d={areaPath} fill="url(#conditionsTempFill)"/>}
               {linePath && <path d={linePath} fill="none" stroke="#69b8ec" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>}
-              {points.map((point, index) => <g key={hours[index].time}><circle cx={point.x} cy={top - 18} r="1"/><text x={point.x} y={top - 30} fill="#9fb3bd" fontSize="10" textAnchor="middle">{formatHour(hours[index].time).slice(0, 2)}</text></g>)}
-              {minIndex >= 0 && points[minIndex] && <g><rect x={points[minIndex].x - 25} y={points[minIndex].y - 42} width="50" height="24" rx="12" fill="#1b2d39" stroke="rgba(255,255,255,.12)"/><text x={points[minIndex].x} y={points[minIndex].y - 26} fill="#a9d9ef" fontSize="11" textAnchor="middle">Mín. {conditionMinimum?.toFixed(0)}°</text></g>}
-              {maxIndex >= 0 && points[maxIndex] && <g><rect x={points[maxIndex].x - 25} y={points[maxIndex].y - 42} width="50" height="24" rx="12" fill="#1b2d39" stroke="rgba(255,255,255,.12)"/><text x={points[maxIndex].x} y={points[maxIndex].y - 26} fill="#ffd18a" fontSize="11" textAnchor="middle">Máx. {conditionMaximum?.toFixed(0)}°</text></g>}
-              {inspectedPoint && <g><line x1={inspectedPoint.x} x2={inspectedPoint.x} y1={top - 4} y2={bottom} stroke="#eef7fb" strokeWidth="2" strokeOpacity="0.78"/><circle cx={inspectedPoint.x} cy={inspectedPoint.y} r="9" fill="#eef7fb" opacity="0.16"/><circle cx={inspectedPoint.x} cy={inspectedPoint.y} r="5" fill="#f8fbfd" stroke="#69b8ec" strokeWidth="3"/></g>}
+              {points.map((point, index) => <g key={hours[index].time}><circle cx={point.x} cy={top - 18} r="1"/><text x={point.x} y={top - 30} fill="#5c6b5f" fontSize="10" textAnchor="middle">{formatHour(hours[index].time).slice(0, 2)}</text></g>)}
+              {minIndex >= 0 && points[minIndex] && <g><rect x={points[minIndex].x - 25} y={points[minIndex].y - 42} width="50" height="24" rx="12" fill="#fffdf6" stroke="#ddd3ba"/><text x={points[minIndex].x} y={points[minIndex].y - 26} fill="#2563a8" fontSize="11" textAnchor="middle">Mín. {conditionMinimum?.toFixed(0)}°</text></g>}
+              {maxIndex >= 0 && points[maxIndex] && <g><rect x={points[maxIndex].x - 25} y={points[maxIndex].y - 42} width="50" height="24" rx="12" fill="#fffdf6" stroke="#ddd3ba"/><text x={points[maxIndex].x} y={points[maxIndex].y - 26} fill="#b97a12" fontSize="11" textAnchor="middle">Máx. {conditionMaximum?.toFixed(0)}°</text></g>}
+              {inspectedPoint && <g><line x1={inspectedPoint.x} x2={inspectedPoint.x} y1={top - 4} y2={bottom} stroke="#c65a2e" strokeWidth="2" strokeOpacity="0.78"/><circle cx={inspectedPoint.x} cy={inspectedPoint.y} r="9" fill="#eef7fb" opacity="0.16"/><circle cx={inspectedPoint.x} cy={inspectedPoint.y} r="5" fill="#f8fbfd" stroke="#69b8ec" strokeWidth="3"/></g>}
             </svg>
           })() : <div className="empty-state">Sin datos horarios.</div>}
         </div>
@@ -1645,7 +1645,7 @@ export function ReportsView({ probes, snapshots, selectedProbe, recommendations,
         { key: 'temperature' as const, title: 'Temperatura del suelo', unit: '°C', color: '#e5a765' },
       ]).map(({ key, title, unit }) => {
         const chartSeries = reportChartSeries.filter((series) => historyChartData.some((row) => row[`${key}_${series.index}`] !== null && row[`${key}_${series.index}`] !== undefined))
-        return <article className="view-card report-chart-card" key={key}><h3>{title}</h3>{chartSeries.length ? <div className="report-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={historyChartData} margin={{ top: 10, right: 12, left: 0, bottom: 18 }}><CartesianGrid vertical={false} stroke="#34453b" strokeDasharray="3 5"/><XAxis dataKey="timestamp" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(value) => formatCompactDisplayDate(Number(value))} tick={{ fill: '#b2c0b4', fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={24}/><YAxis unit={unit === '% VWC' ? '%' : ''} width={48} tick={{ fill: '#b2c0b4', fontSize: 10 }} axisLine={false} tickLine={false}/><Tooltip labelFormatter={(value) => formatDisplayDate(Number(value), { includeTime: true })} formatter={(value, name) => [`${Number(value).toFixed(2)} ${unit}`, String(name)]}/>{scope === 'farm' && chartSeries.length > 1 && <Legend/>}{chartSeries.map((series) => <Line key={`${key}-${series.index}`} dataKey={`${key}_${series.index}`} name={series.label} type="monotone" stroke={series.color} strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} connectNulls/>)}</LineChart></ResponsiveContainer></div> : <div className="empty-state report-chart-empty">Sin lecturas de {title.toLowerCase()} en el periodo.</div>}</article>
+        return <article className="view-card report-chart-card" key={key}><h3>{title}</h3>{chartSeries.length ? <div className="report-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={historyChartData} margin={{ top: 10, right: 12, left: 0, bottom: 18 }}><CartesianGrid vertical={false} stroke="#e0d7bf" strokeDasharray="3 5"/><XAxis dataKey="timestamp" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(value) => formatCompactDisplayDate(Number(value))} tick={{ fill: '#5c6b5f', fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={24}/><YAxis unit={unit === '% VWC' ? '%' : ''} width={48} tick={{ fill: '#5c6b5f', fontSize: 10 }} axisLine={false} tickLine={false}/><Tooltip labelFormatter={(value) => formatDisplayDate(Number(value), { includeTime: true })} formatter={(value, name) => [`${Number(value).toFixed(2)} ${unit}`, String(name)]}/>{scope === 'farm' && chartSeries.length > 1 && <Legend/>}{chartSeries.map((series) => <Line key={`${key}-${series.index}`} dataKey={`${key}_${series.index}`} name={series.label} type="monotone" stroke={series.color} strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} connectNulls/>)}</LineChart></ResponsiveContainer></div> : <div className="empty-state report-chart-empty">Sin lecturas de {title.toLowerCase()} en el periodo.</div>}</article>
       })}
     </div></section>
     <div className="report-support-block">

@@ -1,10 +1,9 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
-import type { TouchEvent as ReactTouchEvent } from 'react'
+import { useMemo, useState } from 'react'
 import useSWR from 'swr'
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Activity, AlertTriangle, Bell, Check, Cloud, CloudRain, Droplets, MapPin, Menu, MoreHorizontal, Plus, Radio, Thermometer, Wind, Zap, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Activity, AlertTriangle, Bell, Check, Cloud, CloudRain, Droplets, FileText, MapPin, Plus, Radio, Thermometer, Wind, Zap, ChevronLeft, ChevronRight } from 'lucide-react'
 import { createDenodlHydroBallSource, createOpenMeteoForecastSource, getCropMoistureThreshold, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSoilMetadata, type HydroBallProbe } from '@/lib/smartsoil-data'
 import { AiForecastView, IrrigationPlanView, ParcelsView, ReportsView, SensorsView, WeatherView } from '@/components/dashboard-views'
 import type { AiForecastResult } from '@/lib/ai-forecast'
@@ -93,7 +92,6 @@ export function SmartSoilDashboard({ initialProbeId, probes, account }: { initia
   const [summaryTabSelection, setSummaryTabSelection] = useState<{ probeId: string; tab: 'soil' | 'forecast' | 'stats' }>({ probeId: initialProbeId, tab: 'soil' })
   const summaryTab = summaryTabSelection.probeId === selectedProbeId ? summaryTabSelection.tab : 'soil'
   const selectSummaryTab = (tab: typeof summaryTab) => setSummaryTabSelection({ probeId: selectedProbeId, tab })
-  const [mobileNav, setMobileNav] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [activeMetric, setActiveMetric] = useState<DenodlMeasurementKey>('humedad_volumetrica')
   const [compareMetric, setCompareMetric] = useState<DenodlMeasurementKey>('tension_hidrica')
@@ -102,28 +100,9 @@ export function SmartSoilDashboard({ initialProbeId, probes, account }: { initia
   const [historyOffset, setHistoryOffset] = useState(0)
   const [weatherRefreshError, setWeatherRefreshError] = useState<string | null>(null)
   const [weatherManuallyRefreshing, setWeatherManuallyRefreshing] = useState(false)
-  const mobileTouchStart = useRef<{ x: number; y: number } | null>(null)
   const navigateToView = (view: typeof activeView) => {
     setActiveView(view)
-    setMobileNav(false)
     window.scrollTo({ top: 0, behavior: 'auto' })
-  }
-  const handleMobileTouchStart = (event: ReactTouchEvent<HTMLElement>) => {
-    if (!isNarrowViewport) return
-    const touch = event.changedTouches[0]
-    if (!touch || (!mobileNav && touch.clientX > 24)) return
-    mobileTouchStart.current = { x: touch.clientX, y: touch.clientY }
-  }
-  const handleMobileTouchEnd = (event: ReactTouchEvent<HTMLElement>) => {
-    const start = mobileTouchStart.current
-    mobileTouchStart.current = null
-    const touch = event.changedTouches[0]
-    if (!isNarrowViewport || !start || !touch) return
-    const deltaX = touch.clientX - start.x
-    const deltaY = touch.clientY - start.y
-    if (Math.abs(deltaX) < 56 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return
-    if (deltaX > 0 && !mobileNav && start.x <= 24) setMobileNav(true)
-    if (deltaX < 0 && mobileNav) setMobileNav(false)
   }
   const selectedProbe = probeOptions.find((probe) => probe.id === selectedProbeId) ?? probeOptions[0]
   const hydroBallSource = useMemo(() => createDenodlHydroBallSource(), [])
@@ -281,15 +260,15 @@ export function SmartSoilDashboard({ initialProbeId, probes, account }: { initia
   ]
   const adviceSummary = soilIsDry ? 'La sonda sugiere estrés hídrico: confirma la lectura y prioriza una decisión de riego.' : forecastRain !== null && forecastRain >= 4 ? 'Hay lluvia prevista; contrasta la precipitación con la humedad real antes de regar.' : 'Decide el riego con las últimas lecturas de humedad y la demanda prevista.'
   const metricOptions: Array<{ key: DenodlMeasurementKey; label: string; unit: string; color: string; Icon: typeof Droplets }> = [
-    { key: 'humedad_volumetrica', label: 'Humedad volumétrica', unit: '% VWC', color: '#9CC69A', Icon: Droplets },
-    { key: 'tension_hidrica', label: 'Tensión hídrica', unit: 'kPa', color: '#B4D7B3', Icon: Activity },
-    { key: 'temperatura_suelo', label: 'Temperatura de suelo', unit: '°C', color: '#D5A873', Icon: Thermometer },
-    { key: 'conductividad_aparente', label: 'Conductividad aparente', unit: 'dS/m', color: '#75B77D', Icon: Zap },
-    { key: 'conductividad_poro', label: 'Conductividad de poro', unit: 'dS/m', color: '#8EAAA0', Icon: Droplets },
+    { key: 'humedad_volumetrica', label: 'Humedad volumétrica', unit: '% VWC', color: '#1e7a4c', Icon: Droplets },
+    { key: 'tension_hidrica', label: 'Tensión hídrica', unit: 'kPa', color: '#2563a8', Icon: Activity },
+    { key: 'temperatura_suelo', label: 'Temperatura de suelo', unit: '°C', color: '#c65a2e', Icon: Thermometer },
+    { key: 'conductividad_aparente', label: 'Conductividad aparente', unit: 'dS/m', color: '#6b4fa1', Icon: Zap },
+    { key: 'conductividad_poro', label: 'Conductividad de poro', unit: 'dS/m', color: '#0f766e', Icon: Droplets },
   ]
   const selectedMetric = metricOptions.find((metric) => metric.key === activeMetric) ?? metricOptions[0]
   const secondaryOption = compareEnabled ? metricOptions.find((metric) => metric.key === compareMetric && metric.key !== activeMetric) : undefined
-  const secondaryMetric = secondaryOption ? { ...secondaryOption, color: '#D5A873' } : undefined
+  const secondaryMetric = secondaryOption ? { ...secondaryOption, color: '#c65a2e' } : undefined
   const secondaryScale = secondaryMetric ? metricScales[secondaryMetric.key] : undefined
   const historyData = useMemo(() => {
     const result = new Map<number, { timestamp: number; label: string; primary?: number; secondary?: number }>()
@@ -390,8 +369,8 @@ export function SmartSoilDashboard({ initialProbeId, probes, account }: { initia
     setCompareEnabled(true)
   }
 
-  return <main className="app-shell" onTouchStart={handleMobileTouchStart} onTouchEnd={handleMobileTouchEnd} onTouchCancel={() => { mobileTouchStart.current = null }}>
-    <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
+  return <main className="app-shell">
+    <aside className="sidebar">
       <a className="brand" href="#inicio" aria-label="SmartSoil inicio"><img className="brand-logo" src="/logo.png" alt="SmartSoil 5G"/></a>
       <div className="side-section-label">MONITORIZACIÓN</div>
       <nav className="side-nav" aria-label="Navegación principal">
@@ -404,8 +383,7 @@ export function SmartSoilDashboard({ initialProbeId, probes, account }: { initia
       <div className="sidebar-bottom"><div className="connection-card"><span className="connection-pulse"><Radio size={14} /></span><div><strong>Sondas configuradas</strong><small>{probeOptions.length} dispositivos · {hydroBallData?.source === 'denodl' ? 'lecturas recibidas' : 'sin lectura real'}</small></div><i className={hydroBallData?.source === 'denodl' ? 'connection-online' : 'connection-offline'} /></div><AdminSessionControls name={account.name} email={account.email} /></div>
     </aside>
     <div className="main-area">
-      {mobileNav && <button className="sidebar-backdrop" aria-label="Cerrar menú" onClick={() => setMobileNav(false)} />}
-      <header className="topbar"><button className="menu-button" onClick={() => setMobileNav(!mobileNav)} aria-label={mobileNav ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={mobileNav}><Menu size={20} /></button><FarmParcelSelector probes={probeOptions} selectedProbeId={selectedProbeId} onSelect={setSelectedProbeId} /><div className="topbar-actions"><div className="live-indicator" role="status" aria-label={`Estado de la sonda: ${hydroBallStatus}`} title={hydroBallStatus}><i aria-hidden="true" className={hydroBallData?.source === 'denodl' ? 'status-online' : 'status-offline'} />{hydroBallStatus}</div><span className="range-pill">Últimas 24 h</span><div className="notification-wrap"><button className="notification-button" aria-label={notificationsOpen ? 'Cerrar centro de alertas' : 'Abrir centro de alertas'} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell size={18} />{notificationItems.length > 0 && <span />}</button>{notificationsOpen && <section className="notification-panel" aria-label="Centro de notificaciones"><div className="notification-heading"><strong>Centro de alertas</strong><small>{notificationItems.length ? `${notificationItems.length} avisos activos` : 'Estado actual'}</small></div>{notificationItems.length ? notificationItems.map((item, index) => <article className={`notification-item notification-${item.tone}`} key={`${item.title}-${index}`}>{item.tone === 'warning' ? <AlertTriangle size={15}/> : <Activity size={15}/>}<div><strong>{item.title}</strong><p>{item.detail}</p></div></article>) : <p className="notification-empty">No hay alertas con las lecturas actuales de esta parcela.</p>}</section>}</div><div className="top-avatar" aria-label="Perfil de usuario">ES</div></div></header>
+      <header className="topbar"><FarmParcelSelector probes={probeOptions} selectedProbeId={selectedProbeId} onSelect={setSelectedProbeId} /><div className="topbar-actions"><div className="live-indicator" role="status" aria-label={`Estado de la sonda: ${hydroBallStatus}`} title={hydroBallStatus}><i aria-hidden="true" className={hydroBallData?.source === 'denodl' ? 'status-online' : 'status-offline'} />{hydroBallStatus}</div><span className="range-pill">Últimas 24 h</span><div className="notification-wrap"><button className="notification-button" aria-label={notificationsOpen ? 'Cerrar centro de alertas' : 'Abrir centro de alertas'} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell size={18} />{notificationItems.length > 0 && <span />}</button>{notificationsOpen && <section className="notification-panel" aria-label="Centro de notificaciones"><div className="notification-heading"><strong>Centro de alertas</strong><small>{notificationItems.length ? `${notificationItems.length} avisos activos` : 'Estado actual'}</small></div>{notificationItems.length ? notificationItems.map((item, index) => <article className={`notification-item notification-${item.tone}`} key={`${item.title}-${index}`}>{item.tone === 'warning' ? <AlertTriangle size={15}/> : <Activity size={15}/>}<div><strong>{item.title}</strong><p>{item.detail}</p></div></article>) : <p className="notification-empty">No hay alertas con las lecturas actuales de esta parcela.</p>}</section>}</div><div className="top-avatar" aria-label="Perfil de usuario">ES</div><div className="mobile-session"><AdminSessionControls name={account.name} email={account.email} /></div></div></header>
       <div className="content-wrap">
         <section className="page-heading" id="inicio"><div><div className="eyebrow"><span>SMARTSOIL 5G</span><i /> PANEL DE CONTROL</div><h1>{({ resumen: 'Resumen de finca', riego: 'Plan de riego', tiempo: 'Tiempo y previsión', parcelas: 'Mis parcelas', sensores: 'Monitorización de sensores', informes: 'Informes' })[activeView]}</h1><p>{({ resumen: 'Estado del suelo y prioridad de riego de la parcela activa.', riego: 'Programa los turnos según humedad, cultivo y previsión disponible.', tiempo: 'Consulta las condiciones y ventanas operativas para tu cultivo.', parcelas: 'Estado hídrico, cultivo y ubicación de las parcelas monitorizadas.', sensores: 'Conectividad y últimas lecturas de las sondas de la finca.', informes: 'Indicadores y recomendaciones listos para revisar y compartir.' })[activeView]}</p></div></section>
         
@@ -474,7 +452,7 @@ export function SmartSoilDashboard({ initialProbeId, probes, account }: { initia
                   <YAxis yAxisId="primary" domain={primaryScale.domain} ticks={primaryScale.ticks} tick={{fill:'#69796e',fontSize:9}} axisLine={false} tickLine={false} width={50} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${selectedMetric.label} (${selectedMetric.unit})`, angle: -90, position: 'insideLeft', fill: selectedMetric.color, fontSize: 10}}/>
                   {secondaryMetric && <YAxis yAxisId="secondary" orientation="right" domain={secondaryScale?.domain ?? [0, 1]} ticks={secondaryScale?.ticks} tick={{fill:secondaryMetric.color,fontSize:9}} axisLine={false} tickLine={false} width={60} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${secondaryMetric.label} (${secondaryMetric.unit})`, angle: 90, position: 'insideRight', fill: secondaryMetric.color, fontSize: 10}}/>}
                   <Tooltip labelFormatter={(value) => formatDisplayDate(Number(value), { includeTime: true })} formatter={(value, name) => { const metric = String(name) === selectedMetric.label ? selectedMetric : secondaryMetric; return [`${Number(value).toFixed(2)} ${metric?.unit ?? ''}`, name] }}/>
-                  <ReferenceArea yAxisId="primary" y1={metricReference.min} y2={metricReference.max} fill="#62a77b" fillOpacity={0.22} strokeOpacity={0} ifOverflow="hidden"/>
+                  <ReferenceArea yAxisId="primary" y1={metricReference.min} y2={metricReference.max} fill="#62a77b" fillOpacity={0.10} strokeOpacity={0} ifOverflow="hidden"/>
                   <Area yAxisId="primary" type="monotone" dataKey="primary" name={selectedMetric.label} stroke={selectedMetric.color} strokeWidth={2.7} fill="url(#historyPrimaryFill)" dot={false} activeDot={{r:4}} connectNulls/>
                   <Line yAxisId="secondary" type="monotone" dataKey="secondary" name={secondaryMetric?.label ?? ''} stroke={secondaryMetric?.color ?? 'transparent'} strokeWidth={2.3} dot={false} activeDot={{r:4}} connectNulls/>
                 </ComposedChart>
@@ -502,7 +480,8 @@ export function SmartSoilDashboard({ initialProbeId, probes, account }: { initia
         <button type="button" className={activeView === 'riego' ? 'is-active' : ''} aria-current={activeView === 'riego' ? 'page' : undefined} onClick={() => navigateToView('riego')}><Droplets size={20} aria-hidden="true"/><span>Riego</span></button>
         <button type="button" className={activeView === 'tiempo' ? 'is-active' : ''} aria-current={activeView === 'tiempo' ? 'page' : undefined} onClick={() => navigateToView('tiempo')}><Cloud size={20} aria-hidden="true"/><span>Tiempo</span></button>
         <button type="button" className={activeView === 'sensores' ? 'is-active' : ''} aria-current={activeView === 'sensores' ? 'page' : undefined} onClick={() => navigateToView('sensores')}><Radio size={20} aria-hidden="true"/><span>Sensores</span></button>
-        <button type="button" className={activeView === 'parcelas' || activeView === 'informes' ? 'is-active' : ''} aria-expanded={mobileNav} aria-label="Más secciones" onClick={() => setMobileNav(true)}><MoreHorizontal size={20} aria-hidden="true"/><span>Más</span></button>
+        <button type="button" className={activeView === 'parcelas' ? 'is-active' : ''} aria-current={activeView === 'parcelas' ? 'page' : undefined} onClick={() => navigateToView('parcelas')}><MapPin size={20} aria-hidden="true"/><span>Parcelas</span></button>
+        <button type="button" className={activeView === 'informes' ? 'is-active' : ''} aria-current={activeView === 'informes' ? 'page' : undefined} onClick={() => navigateToView('informes')}><FileText size={20} aria-hidden="true"/><span>Informes</span></button>
       </nav>
     </div>
   </main>
