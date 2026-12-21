@@ -121,7 +121,7 @@ function ChatMiniChart({ chart }: { chart: ChatChart }) {
   const padding = spread * 0.12
   const lower = min - padding
   const upper = max + padding
-  const colors = ['#76b77d', '#d2a15d', '#7398c6', '#c97d65']
+  const colors = ['#76b77d', '#7fa6d9', '#7398c6', '#7fa6d9']
   const chartWidth = 320
   const chartHeight = 108
 

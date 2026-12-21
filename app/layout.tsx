@@ -1,7 +1,7 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
-import './design-v6.css'
+import './design-v7.css'
 
 export const metadata: Metadata = {
   title: 'SmartSoil 5G | Agricultura de precisión',
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'light',
-  themeColor: '#123528',
+  themeColor: '#14284b',
 }
 
 export default function RootLayout({
