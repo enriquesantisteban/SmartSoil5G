@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, TouchEvent as ReactTouchEvent } from 'react'
 import useSWR from 'swr'
 import { Area, AreaChart, Bar, CartesianGrid, ComposedChart, Legend, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
-import { AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock3, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Download, Droplets, ExternalLink, MapPin, Moon, Printer, Radio, RefreshCw, Sun, Thermometer, Wind, X, Zap } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, ChevronDown, Clock3, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Download, Droplets, ExternalLink, MapPin, Moon, Printer, Radio, RefreshCw, Sun, Thermometer, Wind, X, Zap } from 'lucide-react'
 import type { AiForecastResult } from '@/lib/ai-forecast'
 import { formatCompactDisplayDate, formatDisplayDate } from '@/lib/date-format'
 import { useNarrowViewport } from '@/lib/use-narrow-viewport'
@@ -373,7 +373,6 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
   const [conditionsOpen, setConditionsOpen] = useState(false)
   const [scrubIndex, setScrubIndex] = useState<number | null>(null)
   const [temperatureMode, setTemperatureMode] = useState<'real' | 'apparent'>('real')
-  const hourlyStripRef = useRef<HTMLDivElement>(null)
 
   const todayDate = todayInTimeZone(forecast.timezone)
   const days = (forecast.detailedDays ?? []).filter((day) => day.date >= todayDate)
@@ -586,17 +585,8 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
     {initialHours.length > 0 && <article className="apple-hour-strip-card">
       <div className="panel-heading">
         <div><div className="section-kicker">HOY · POR HORAS</div><h3>Previsión inmediata</h3></div>
-        <div className="apple-hour-strip-controls" aria-label="Desplazar previsión horaria">
-          <button type="button" aria-label="Horas anteriores" onClick={() => hourlyStripRef.current?.scrollBy({ left: -280, behavior: 'smooth' })}><ChevronLeft size={16}/></button>
-          <button type="button" aria-label="Horas siguientes" onClick={() => hourlyStripRef.current?.scrollBy({ left: 280, behavior: 'smooth' })}><ChevronRight size={16}/></button>
-        </div>
       </div>
-      <div className="apple-hour-strip" ref={hourlyStripRef} onWheel={(event) => {
-        if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
-          event.preventDefault()
-          event.currentTarget.scrollLeft += event.deltaY
-        }
-      }}>
+      <div className="apple-hour-strip">
         {initialHours.map((hour, index) => {
           const date = hour.time.slice(0, 10)
           const dayHours = allHours.filter((item) => item.time.slice(0, 10) === date)
