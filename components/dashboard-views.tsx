@@ -11,6 +11,7 @@ import { useNarrowViewport } from '@/lib/use-narrow-viewport'
 import { getCropMoistureThreshold, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSnapshot, type HydroBallProbe, type WeatherDay, type WeatherForecast } from '@/lib/smartsoil-data'
 import { classifySoilTexture } from '@/lib/soilTextureClassifier'
 import { formatDurationMinutes, joinLabelParts, probeCropLabel, readingFreshness, todayInTimeZone } from '@/lib/display-labels'
+import { ProbeStatus } from '@/components/probe-status'
 import type { ReportHistoryRow, ReportMetricSummary, ReportParcelRow } from '@/lib/report-export'
 
 type ProbeSnapshot = { probe: HydroBallProbe; snapshot: DenodlSnapshot }
@@ -1477,16 +1478,15 @@ export function SensorsView({ probes, snapshots, loading, error, selectedProbeId
     <div className="sensor-grid">
       {visible.map(({ probe, snapshot, latest, hasReadings, freshness, poreSaturated }) => {
         const syncing = loading && !snapshot
-        const stateLabel = syncing ? 'Sincronizando…' : !hasReadings ? 'Sin conexión reciente' : freshness.state === 'fresh' ? `Lectura reciente · ${freshness.label}` : freshness.state === 'stale' ? `Lectura antigua · ${freshness.label}` : `Sin lectura reciente · ${freshness.label}`
         return <article className={`view-card sensor-card ${probe.id === selectedProbeId ? 'sensor-card-selected' : ''} ${hasReadings ? '' : 'sensor-card-offline'}`} key={probe.id}>
-          <div className="sensor-card-heading"><span className={`sensor-icon ${freshness.state === 'fresh' && hasReadings ? 'sensor-icon-online' : ''}`}><Radio size={18}/></span><span className={`sensor-state sensor-state-${syncing ? 'syncing' : freshness.state}`} role="status" aria-label={`Estado de la sonda: ${stateLabel}`}><i aria-hidden="true"/>{stateLabel}</span></div>
+          <ProbeStatus compact latestTimestamp={latest} hasReadings={hasReadings} syncing={syncing} />
           <div className="sensor-identity"><small>{joinLabelParts([probe.farm, probe.plot])}</small><h3>{probe.name}</h3><p>{joinLabelParts([probeCropLabel(probe), 'Sonda HydroBall'])}</p></div>
           <div className="sensor-readings">{hasReadings ? measurements.map(({ key, label, unit }) => {
             const value = snapshot?.series[key]?.at(-1)?.value
             return <div key={key}><span>{label}</span><strong>{value === undefined ? '—' : value.toFixed(key.includes('conductividad') ? 2 : 1)} {value !== undefined && <small>{unit}</small>}</strong></div>
           }) : <p className="sensor-no-readings">{syncing ? 'Sincronizando con DENODL…' : 'Todavía no hay mediciones. Comprueba la conexión y la batería de la sonda.'}</p>}</div>
           {poreSaturated && <p className="sensor-saturation-warning" role="status"><AlertTriangle size={14} aria-hidden="true"/> EC de poro en 15,00 dS/m o más: posible saturación del sensor, no lo tomes como salinidad real sin comprobarlo.</p>}
-          <div className="sensor-card-footer"><span>Última lectura</span><strong>{latest && hasReadings ? `${formatDisplayDate(latest, { includeTime: true, includeSeconds: true })} (${freshness.label})` : 'No disponible'}</strong></div>
+          <div className="sensor-card-footer"><span>Última lectura</span><strong>{latest && hasReadings ? formatDisplayDate(latest, { includeTime: true, includeSeconds: true }) : 'No disponible'}</strong></div>
           <button type="button" className="sensor-open-button" onClick={() => onSelectProbe(probe.id)}>{probe.id === selectedProbeId ? 'Parcela activa' : 'Ver parcela'}</button>
         </article>
       })}

@@ -26,16 +26,23 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
 
   const groupedProbes = useMemo(() => {
     const query = searchKey(search.trim())
-    const groups = new Map<string, HydroBallProbe[]>()
+    const farms = new Map<string, Map<string, HydroBallProbe[]>>()
 
     for (const probe of probes) {
       const searchable = searchKey(`${probe.farm} ${probe.plot} ${probe.crop} ${probe.name}`)
       if (query && !searchable.includes(query)) continue
-      const farmAndCrop = joinLabelParts([probe.farm, probeCropLabel(probe)]) || probe.name
-      groups.set(farmAndCrop, [...(groups.get(farmAndCrop) ?? []), probe])
+      const farm = probe.farm?.trim() || 'Sin finca'
+      const plot = probe.plot?.trim() || 'Sin parcela'
+      if (!farms.has(farm)) farms.set(farm, new Map())
+      const plots = farms.get(farm)!
+      plots.set(plot, [...(plots.get(plot) ?? []), probe])
     }
 
-    return [...groups.entries()]
+    return [...farms.entries()].map(([farm, plots]) => ({
+      farm,
+      count: [...plots.values()].reduce((total, list) => total + list.length, 0),
+      plots: [...plots.entries()],
+    }))
   }, [probes, search])
 
   useEffect(() => {
@@ -95,13 +102,18 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
         title={selectedLabel}
         onClick={() => setOpen((isOpen) => !isOpen)}
       >
-        <span className="farm-parcel-trigger-icon"><MapPin size={17} aria-hidden="true" /></span>
+        <span className="farm-parcel-trigger-icon"><MapPin size={18} aria-hidden="true" /></span>
         <span className="farm-parcel-trigger-copy">
-          <small>FINCA · CULTIVO ACTIVO</small>
-          <strong title={selectedLabel}>
-            {selectedProbe ? joinLabelParts([selectedProbe.farm, probeCropLabel(selectedProbe)]) : 'No hay sondas HydroBall'}
-          </strong>
-          {selectedProbe && <span title={selectedProbe.name}>{selectedProbe.name}</span>}
+          <small>FINCA ACTIVA · TOCA PARA CAMBIAR</small>
+          {selectedProbe ? (
+            <span className="farm-parcel-breadcrumb" title={selectedLabel}>
+              <strong>{selectedProbe.farm || 'Sin finca'}</strong>
+              <i aria-hidden="true">›</i>
+              <span>{selectedProbe.plot || probeCropLabel(selectedProbe) || 'Sin parcela'}</span>
+              <i aria-hidden="true">›</i>
+              <span className="farm-parcel-breadcrumb-probe">{selectedProbe.name}</span>
+            </span>
+          ) : <strong>No hay sondas HydroBall</strong>}
         </span>
         <ChevronDown className="farm-parcel-trigger-chevron" size={16} aria-hidden="true" />
       </button>
@@ -110,8 +122,8 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
         <div className="farm-parcel-popover" id="farm-parcel-popover" role="dialog" aria-label="Seleccionar finca y parcela">
           <div className="farm-parcel-popover-heading">
             <div>
-              <strong>Selecciona una sonda HydroBall</strong>
-              <span>{probes.length} sondas disponibles</span>
+              <strong>Finca › parcela › sonda</strong>
+              <span>{probes.length} sondas HydroBall disponibles</span>
             </div>
             <MapPin size={16} aria-hidden="true" />
           </div>
@@ -130,30 +142,36 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
             </label>
           )}
           <div className="farm-parcel-options" role="listbox" aria-label="Sondas HydroBall">
-            {groupedProbes.length ? groupedProbes.map(([farmAndCrop, farmProbes]) => (
-              <div className="farm-parcel-group" role="group" aria-label={farmAndCrop} key={farmAndCrop}>
-                <div className="farm-parcel-group-label"><span>{farmAndCrop}</span><small>{farmProbes.length}</small></div>
-                {farmProbes.map((probe) => {
-                  const active = probe.id === selectedProbeId
-                  const optionLabel = joinLabelParts([probe.farm, probeCropLabel(probe), probe.name])
-                  return (
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={active}
-                      className={`farm-parcel-option${active ? ' is-selected' : ''}`}
-                      key={probe.id}
-                      title={optionLabel}
-                      onClick={() => selectProbe(probe.id)}
-                    >
-                      <span className="farm-parcel-option-copy">
-                        <strong>{probe.name}</strong>
-                        <small>{probe.plot ? `${probe.plot} · ` : ''}ID ${probe.id}</small>
-                      </span>
-                      {active && <Check size={17} aria-hidden="true" />}
-                    </button>
-                  )
-                })}
+            {groupedProbes.length ? groupedProbes.map(({ farm, count, plots }) => (
+              <div className="farm-parcel-group" role="group" aria-label={farm} key={farm}>
+                <div className="farm-parcel-group-label"><span>{farm}</span><small>{count} {count === 1 ? 'sonda' : 'sondas'}</small></div>
+                {plots.map(([plot, plotProbes]) => (
+                  <div className="farm-parcel-plot" key={`${farm}-${plot}`}>
+                    <div className="farm-parcel-plot-label">{plot}</div>
+                    {plotProbes.map((probe) => {
+                      const active = probe.id === selectedProbeId
+                      const optionLabel = joinLabelParts([probe.farm, probe.plot, probeCropLabel(probe), probe.name])
+                      return (
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          className={`farm-parcel-option${active ? ' is-selected' : ''}`}
+                          key={probe.id}
+                          title={optionLabel}
+                          onClick={() => selectProbe(probe.id)}
+                        >
+                          <span className="farm-parcel-option-dot" aria-hidden="true" />
+                          <span className="farm-parcel-option-copy">
+                            <strong>{probe.name}</strong>
+                            <small>{joinLabelParts([probeCropLabel(probe), `ID ${probe.id}`])}</small>
+                          </span>
+                          {active ? <span className="farm-parcel-option-active"><Check size={15} aria-hidden="true" /> Activa</span> : <ChevronDown className="farm-parcel-option-arrow" size={15} aria-hidden="true" />}
+                        </button>
+                      )
+                    })}
+                  </div>
+                ))}
               </div>
             )) : (
               <div className="farm-parcel-no-results" role="status">
