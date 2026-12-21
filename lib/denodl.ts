@@ -1,8 +1,29 @@
 import 'server-only'
 
+import { headers } from 'next/headers'
+
 import type { DenodlCurveMeasure, DenodlMeasurementKey, DenodlSnapshot, DenodlSoilMetadata, DenodlSoilProfile, DenodlStatusRange, HydroBallProbe } from '@/lib/smartsoil-data'
 
 const DENODL_BASE_URL = 'https://z.denodl.com'
+const PRODUCTION_BASE_URL = 'https://smartsoil5g.vercel.app'
+
+// DENODL's server drops TCP connections from Vercel preview deployments
+// (verified in iad1/fra1/cdg1/lhr1), while production connects normally.
+// In preview, read DENODL data through the production deployment's own
+// authenticated API, forwarding the signed-in user's session cookie.
+async function fetchViaProduction<T>(path: string): Promise<T> {
+  const cookie = (await headers()).get('cookie')
+  if (!cookie) throw new Error('Sin sesión para consultar producción.')
+  const response = await fetch(new URL(path, PRODUCTION_BASE_URL), {
+    headers: { Accept: 'application/json', cookie },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(20000),
+  })
+  if (!response.ok) throw new Error(`Producción respondió ${response.status} al consultar DENODL.`)
+  return response.json() as Promise<T>
+}
+
+const isPreview = () => process.env.VERCEL_ENV === 'preview'
 const MAX_DENODL_DATA_RANGE_MS = 14 * 24 * 60 * 60 * 1000
 const SERIES_ALIASES: Record<string, DenodlMeasurementKey> = {
   SOIL_TEMPERATURE: 'temperatura_suelo',
@@ -52,6 +73,18 @@ function firstNumber(record: Record<string, unknown>, keys: string[]): number | 
 }
 
 export async function fetchDenodlProbeCatalog(): Promise<HydroBallProbe[]> {
+  if (isPreview()) {
+    try {
+      const probes = await fetchViaProduction<HydroBallProbe[]>('/api/hydroball/probes')
+      if (Array.isArray(probes) && probes.length) return probes
+    } catch {
+      // Fall through to the direct DENODL request.
+    }
+  }
+  return fetchDenodlProbeCatalogDirect()
+}
+
+async function fetchDenodlProbeCatalogDirect(): Promise<HydroBallProbe[]> {
   const apiKey = process.env.DENODL_API_KEY?.trim()
   if (!apiKey) throw new Error('Falta DENODL_API_KEY.')
 
@@ -480,6 +513,13 @@ export function demoDenodlSnapshot(): DenodlSnapshot {
 }
 
 export async function fetchDenodlSoilMetadata(deviceId: string, deviceAltId?: string): Promise<DenodlSoilMetadata> {
+  if (isPreview() && deviceId) {
+    try {
+      return await fetchViaProduction<DenodlSoilMetadata>(`/api/hydroball/metadata?probeId=${encodeURIComponent(deviceId)}`)
+    } catch {
+      // Fall through to the direct DENODL request.
+    }
+  }
   const apiKey = process.env.DENODL_API_KEY?.trim()
   if (!apiKey || !deviceId) return { statusCriteria: { source: 'fallback', ranges: EMPTY_RANGES } }
 
@@ -488,6 +528,17 @@ export async function fetchDenodlSoilMetadata(deviceId: string, deviceAltId?: st
 }
 
 export async function fetchDenodlSnapshot(datetimeFrom: string, datetimeTo: string, selectedDeviceId?: string): Promise<DenodlSnapshot> {
+  if (isPreview()) {
+    const deviceId = selectedDeviceId?.trim() || process.env.DENODL_DEVICE_ID?.trim()
+    if (deviceId) {
+      try {
+        const query = new URLSearchParams({ probeId: deviceId, datetimeFrom, datetimeTo })
+        return await fetchViaProduction<DenodlSnapshot>(`/api/hydroball?${query.toString()}`)
+      } catch {
+        // Fall through to the direct DENODL request.
+      }
+    }
+  }
   const apiKey = process.env.DENODL_API_KEY?.trim()
   const deviceId = selectedDeviceId?.trim() || process.env.DENODL_DEVICE_ID?.trim()
   if (!apiKey || !deviceId) throw new Error('DENODL_API_KEY y un identificador de sonda son necesarios para consultar DENODL.')
