@@ -3,6 +3,7 @@
 import { type FormEvent, type ReactNode, useMemo, useState } from 'react'
 import { Activity, Bot, CloudRain, Droplets, LoaderCircle, Send, Sprout, Thermometer, Trash2, Waves, X } from 'lucide-react'
 import type { HydroBallProbe } from '@/lib/smartsoil-data'
+import { joinLabelParts, probeCropLabel } from '@/lib/display-labels'
 
 type ChartSeries = { name: string; points: Array<{ label: string; value: number }> }
 type ChatChart = { title: string; unit: string; series: ChartSeries[] }
@@ -153,7 +154,7 @@ export function AgronomicChat({ probe }: { probe: HydroBallProbe }) {
   const [conversations, setConversations] = useState<Record<string, Message[]>>({})
   const [contextLabel, setContextLabel] = useState('')
   const messages = conversations[probe.id] ?? []
-  const parcelLabel = useMemo(() => `${probe.farm} · ${probe.plot} · ${probe.crop}`, [probe])
+  const parcelLabel = useMemo(() => joinLabelParts([probe.farm, probe.plot, probeCropLabel(probe) !== probe.plot ? probeCropLabel(probe) : '']), [probe])
 
   async function sendMessage(text: string) {
     const content = text.trim()
@@ -204,7 +205,7 @@ export function AgronomicChat({ probe }: { probe: HydroBallProbe }) {
   }
 
   return <>
-    <button className="chat-launcher" onClick={() => setOpen(true)} aria-label="Abrir asistente agronómico"><Bot size={19}/><span>Asistente agronómico</span></button>
+    {!open && <button className="chat-launcher" onClick={() => setOpen(true)} aria-label="Abrir asistente agronómico" title="Asistente agronómico"><Bot size={22}/><span>Asistente agronómico</span></button>}
     {open && <section className="agronomic-chat" role="dialog" aria-modal="false" aria-label="Asistente agronómico">
       <header className="chat-header"><span className="chat-avatar"><Sprout size={18}/></span><div><strong>Asistente agronómico</strong><small>Contexto activo · {probe.plot}</small></div><button aria-label="Limpiar conversación" title="Limpiar conversación" disabled={busy || !messages.length} onClick={clearConversation}><Trash2 size={15}/></button><button aria-label="Cerrar chat" onClick={() => setOpen(false)}><X size={17}/></button></header>
       <div className="chat-context"><strong>{parcelLabel}</strong><span>{contextLabel || 'Consultará lecturas agregadas y previsión actualizada al responder'}</span></div>

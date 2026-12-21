@@ -7119,3 +7119,312 @@ h1,
   .auth-card { margin: auto 0; border-radius: 14px; }
   .auth-logo-panel { margin-bottom: 19px; }
 }
+/* ==========================================================================
+   Rediseño v1 (rama dev): contraste para campo con sol, navegación móvil,
+   semáforo de sondas y asistente compacto. Capa final de overrides.
+   ========================================================================== */
+
+/* --- Contraste: texto secundario legible a pleno sol --- */
+:root {
+  --muted-foreground: #b9c9bc;
+}
+.section-kicker,
+.eyebrow,
+.page-heading p,
+.section-header p,
+.panel-heading p,
+.advice-header p,
+.view-card p,
+.view-card small,
+.view-note,
+.live-indicator,
+.topbar-selector > span,
+.simulator-card label,
+.simulator-card input,
+.report-scope,
+.history-period {
+  color: #b9c9bc;
+}
+.section-kicker,
+.eyebrow {
+  font-size: 10px;
+}
+.view-card p,
+.view-note {
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.page-footer {
+  color: #b9c9bc;
+  font-size: 11.5px;
+}
+.data-pill,
+.range-pill,
+.metric-unit-pill {
+  color: #cfe3d2;
+  font-size: 10.5px;
+}
+
+/* --- Cabecera opaca: nada de texto asomando por detrás --- */
+.topbar {
+  background: #101713;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* --- Administrar usuarios: tarjeta oscura coherente, encabezados legibles --- */
+.user-admin {
+  background: #151f19;
+  border-color: #29362e;
+  color: #f1f4ef;
+}
+.user-admin h1,
+.user-admin h2 {
+  color: #f1f4ef;
+}
+.user-admin > p,
+.user-admin li {
+  color: #c9d6cb;
+}
+.user-admin a {
+  color: #b4d7b3;
+  font-weight: 650;
+}
+.user-admin .user-retry-button {
+  width: auto;
+  min-height: 36px;
+  margin-left: 8px;
+  padding: 0 14px;
+  display: inline-flex;
+}
+
+/* --- Login: botón Google diferenciado, foco visible, logo sobre claro --- */
+.auth-logo-panel {
+  background: #f4f7f2;
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.google-sign-in-button {
+  background: #ffffff;
+  color: #1c2b21;
+  border-color: #d7e0d7;
+  font-size: 13px;
+}
+.google-sign-in-button:hover:not(:disabled) {
+  background: #eef3ed;
+  border-color: #9cc69a;
+}
+.google-sign-in-button:focus-visible,
+.auth-secondary-button:focus-visible,
+.mobile-bottom-nav button:focus-visible,
+.chat-launcher:focus-visible,
+.sensor-open-button:focus-visible {
+  outline: 3px solid #9cc69a;
+  outline-offset: 2px;
+}
+.auth-footnote {
+  color: #b9c9bc;
+  font-size: 11.5px;
+}
+.auth-description {
+  color: #c9d6cb;
+}
+
+/* --- Sensores: semáforo de antigüedad y avisos --- */
+.sensor-state-fresh {
+  border: 1px solid #3f6b4a;
+  background: #1e3527;
+  color: #a9dcb2;
+}
+.sensor-state-fresh i {
+  background: #57c878;
+  box-shadow: 0 0 0 4px rgb(87 200 120 / 16%);
+}
+.sensor-state-stale {
+  border: 1px solid #70563b;
+  background: #30291f;
+  color: #f0c98d;
+}
+.sensor-state-stale i {
+  background: #e5a83e;
+  box-shadow: 0 0 0 4px rgb(229 168 62 / 16%);
+}
+.sensor-state-offline {
+  border: 1px solid #6e3a34;
+  background: #33201d;
+  color: #f2a49b;
+}
+.sensor-state-offline i {
+  background: #e0655a;
+  box-shadow: 0 0 0 4px rgb(224 101 90 / 16%);
+}
+.sensor-state-syncing {
+  border: 1px solid #405044;
+  background: #202d22;
+  color: #c9d6cb;
+}
+.sensor-state-syncing i {
+  background: #a2b1a4;
+}
+.sensor-filter-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgb(156 198 154 / 18%);
+  color: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+.sensor-saturation-warning,
+.duration-warning {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  border: 1px solid #70563b;
+  border-radius: 10px;
+  background: #30291f;
+  color: #f0c98d;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.duration-warning {
+  margin-top: 7px;
+  font-weight: 600;
+}
+.sensor-identity small,
+.sensor-readings span,
+.sensor-card-footer span {
+  color: #b9c9bc;
+  font-size: 11.5px;
+}
+.sensor-no-readings {
+  color: #c9d6cb;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+/* --- Informes: tabla desplazable con pista, gráficas una por fila en móvil --- */
+.table-scroll-hint {
+  display: none;
+  margin: 8px 0;
+  color: #b9c9bc;
+  font-size: 11.5px;
+}
+.responsive-table {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+.responsive-table table {
+  min-width: 640px;
+}
+@media (max-width: 850px) {
+  .table-scroll-hint {
+    display: block;
+  }
+  .report-charts {
+    grid-template-columns: 1fr;
+  }
+  .report-chart {
+    height: 220px;
+  }
+}
+
+/* --- Asistente: botón circular compacto que no tapa contenido --- */
+.chat-launcher {
+  position: fixed;
+  z-index: 35;
+  width: 54px;
+  height: 54px;
+  min-width: 54px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.chat-launcher span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.content-wrap {
+  padding-bottom: 104px;
+}
+
+/* --- Barra inferior móvil --- */
+.mobile-bottom-nav {
+  display: none;
+}
+@media (max-width: 850px) {
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid #29362e;
+    background: #101713;
+  }
+  .mobile-bottom-nav button {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 7px 2px 5px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: #a9bcae;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .mobile-bottom-nav button.is-active {
+    background: #1e3527;
+    color: #cdeeda;
+  }
+  /* El asistente flota por encima de la barra inferior, sin taparla. */
+  .chat-launcher {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+  .agronomic-chat {
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 110px);
+  }
+  .content-wrap {
+    padding-bottom: calc(168px + env(safe-area-inset-bottom));
+  }
+  .admin-users-link {
+    bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Ajustes v1: títulos de vista y enlace de usuarios sin tapar el asistente */
+.view-title p {
+  color: #b9c9bc;
+  font-size: 12px;
+}
+.admin-users-link {
+  right: 88px;
+  bottom: 24px;
+  z-index: 35;
+}
+@media (max-width: 850px) {
+  .admin-users-link {
+    right: 80px;
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}
