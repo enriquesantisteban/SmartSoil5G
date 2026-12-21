@@ -55,11 +55,22 @@ export async function fetchDenodlProbeCatalog(): Promise<HydroBallProbe[]> {
   const apiKey = process.env.DENODL_API_KEY?.trim()
   if (!apiKey) throw new Error('Falta DENODL_API_KEY.')
 
-  const response = await fetch(new URL('/dapi/v2/tree', DENODL_BASE_URL), {
-    headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
-    cache: 'no-store',
-    signal: AbortSignal.timeout(8000),
-  })
+  let response: Response | undefined
+  let lastError: unknown
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      response = await fetch(new URL('/dapi/v2/tree', DENODL_BASE_URL), {
+        headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(15000),
+      })
+      if (response.ok || response.status < 500) break
+      lastError = new Error(`DENODL respondió ${response.status} al listar las sondas.`)
+    } catch (error) {
+      lastError = error
+    }
+  }
+  if (!response) throw lastError instanceof Error ? lastError : new Error('No se pudo conectar con DENODL.')
   if (!response.ok) throw new Error(`DENODL respondió ${response.status} al listar las sondas.`)
   const payload: unknown = await response.json()
   const root = isRecord(payload) ? payload.tree ?? payload : payload
