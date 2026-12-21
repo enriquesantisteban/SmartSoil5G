@@ -261,14 +261,14 @@ export function SmartSoilDashboard({ initialProbeId, probes, account, isAdmin = 
   const adviceSummary = soilIsDry ? 'La sonda sugiere estrés hídrico: confirma la lectura y prioriza una decisión de riego.' : forecastRain !== null && forecastRain >= 4 ? 'Hay lluvia prevista; contrasta la precipitación con la humedad real antes de regar.' : 'Decide el riego con las últimas lecturas de humedad y la demanda prevista.'
   const metricOptions: Array<{ key: DenodlMeasurementKey; label: string; unit: string; color: string; Icon: typeof Droplets }> = [
     { key: 'humedad_volumetrica', label: 'Humedad volumétrica', unit: '% VWC', color: '#1e7a4c', Icon: Droplets },
-    { key: 'tension_hidrica', label: 'Tensión hídrica', unit: 'kPa', color: '#2f5aa8', Icon: Activity },
-    { key: 'temperatura_suelo', label: 'Temperatura de suelo', unit: '°C', color: '#14284b', Icon: Thermometer },
-    { key: 'conductividad_aparente', label: 'Conductividad aparente', unit: 'dS/m', color: '#6b4fa1', Icon: Zap },
+    { key: 'tension_hidrica', label: 'Tensión hídrica', unit: 'kPa', color: '#2f6f6a', Icon: Activity },
+    { key: 'temperatura_suelo', label: 'Temperatura de suelo', unit: '°C', color: '#1e4d2b', Icon: Thermometer },
+    { key: 'conductividad_aparente', label: 'Conductividad aparente', unit: 'dS/m', color: '#57996d', Icon: Zap },
     { key: 'conductividad_poro', label: 'Conductividad de poro', unit: 'dS/m', color: '#0f766e', Icon: Droplets },
   ]
   const selectedMetric = metricOptions.find((metric) => metric.key === activeMetric) ?? metricOptions[0]
   const secondaryOption = compareEnabled ? metricOptions.find((metric) => metric.key === compareMetric && metric.key !== activeMetric) : undefined
-  const secondaryMetric = secondaryOption ? { ...secondaryOption, color: '#14284b' } : undefined
+  const secondaryMetric = secondaryOption ? { ...secondaryOption, color: '#1e4d2b' } : undefined
   const secondaryScale = secondaryMetric ? metricScales[secondaryMetric.key] : undefined
   const historyData = useMemo(() => {
     const result = new Map<number, { timestamp: number; label: string; primary?: number; secondary?: number }>()
@@ -447,9 +447,9 @@ export function SmartSoilDashboard({ initialProbeId, probes, account, isAdmin = 
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={historyData} margin={{ top: 18, right: 46, left: 14, bottom: 30 }}>
                   <defs><linearGradient id="historyPrimaryFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={selectedMetric.color} stopOpacity={0.19}/><stop offset="100%" stopColor={selectedMetric.color} stopOpacity={0.015}/></linearGradient></defs>
-                  <CartesianGrid vertical={false} stroke="#eef3fa" strokeDasharray="3 5"/>
-                  <XAxis type="number" dataKey="timestamp" domain={['dataMin','dataMax']} tickFormatter={historyTick} tick={{fill:'#54679b',fontSize:isNarrowViewport ? 8 : 9}} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={isNarrowViewport ? 24 : 30} tickMargin={6} padding={isNarrowViewport ? { left: 10, right: 12 } : undefined} allowDataOverflow={false} label={{ value: 'Fecha', position: 'insideBottom', offset: -12, fill: '#54679b', fontSize: 10}}/>
-                  <YAxis yAxisId="primary" domain={primaryScale.domain} ticks={primaryScale.ticks} tick={{fill:'#54679b',fontSize:9}} axisLine={false} tickLine={false} width={50} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${selectedMetric.label} (${selectedMetric.unit})`, angle: -90, position: 'insideLeft', fill: selectedMetric.color, fontSize: 10}}/>
+                  <CartesianGrid vertical={false} stroke="#eef2e6" strokeDasharray="3 5"/>
+                  <XAxis type="number" dataKey="timestamp" domain={['dataMin','dataMax']} tickFormatter={historyTick} tick={{fill:'#6b7c4f',fontSize:isNarrowViewport ? 8 : 9}} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={isNarrowViewport ? 24 : 30} tickMargin={6} padding={isNarrowViewport ? { left: 10, right: 12 } : undefined} allowDataOverflow={false} label={{ value: 'Fecha', position: 'insideBottom', offset: -12, fill: '#6b7c4f', fontSize: 10}}/>
+                  <YAxis yAxisId="primary" domain={primaryScale.domain} ticks={primaryScale.ticks} tick={{fill:'#6b7c4f',fontSize:9}} axisLine={false} tickLine={false} width={50} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${selectedMetric.label} (${selectedMetric.unit})`, angle: -90, position: 'insideLeft', fill: selectedMetric.color, fontSize: 10}}/>
                   {secondaryMetric && <YAxis yAxisId="secondary" orientation="right" domain={secondaryScale?.domain ?? [0, 1]} ticks={secondaryScale?.ticks} tick={{fill:secondaryMetric.color,fontSize:9}} axisLine={false} tickLine={false} width={60} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${secondaryMetric.label} (${secondaryMetric.unit})`, angle: 90, position: 'insideRight', fill: secondaryMetric.color, fontSize: 10}}/>}
                   <Tooltip labelFormatter={(value) => formatDisplayDate(Number(value), { includeTime: true })} formatter={(value, name) => { const metric = String(name) === selectedMetric.label ? selectedMetric : secondaryMetric; return [`${Number(value).toFixed(2)} ${metric?.unit ?? ''}`, name] }}/>
                   <ReferenceArea yAxisId="primary" y1={metricReference.min} y2={metricReference.max} fill="#62a77b" fillOpacity={0.10} strokeOpacity={0} ifOverflow="hidden"/>

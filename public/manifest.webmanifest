@@ -3,8 +3,8 @@
   "short_name": "SmartSoil",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#14284b",
-  "theme_color": "#14284b",
+  "background_color": "#1e4d2b",
+  "theme_color": "#1e4d2b",
   "icons": [
     {
       "src": "/icon.png",
