@@ -24,6 +24,9 @@ export async function GET() {
   const apiKey = process.env.DENODL_API_KEY?.trim()
   const results = await Promise.all([
     probe('root', 'https://z.denodl.com/'),
+    probe('direct-host', 'https://sarrigurenmovistar.denodl.com/'),
+    probe('direct-ip', 'https://80.26.152.20/'),
+    probe('control', 'https://example.com/'),
     probe('tree-no-auth', 'https://z.denodl.com/dapi/v2/tree', { Accept: 'application/json' }),
     ...(apiKey ? [probe('tree-auth', 'https://z.denodl.com/dapi/v2/tree', {
       Accept: 'application/json',
