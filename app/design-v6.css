@@ -1,5 +1,5 @@
 /* ============================================================
-   SmartSoil 5G · Diseño v3 — sistema único
+   SmartSoil 5G · Diseño v6 — sistema único (consolida v3-v5)
    Sustituye a dark-premium.css y redesign-v2.css.
    globals.css queda solo como base (tailwind + geometría original);
    todo el aspecto visual se define aquí con un solo juego de tokens.
@@ -1305,3 +1305,173 @@ input, select, textarea {
   .agronomic-chat { width: auto; max-width: none; }
   .admin-users-link { left: 16px; }
 }
+
+/* ============================================================
+   v6 · Desde 0: todo el texto visible, logo legible,
+   administración compacta y orientación de riego clara.
+   Causa raíz del texto invisible: globals.css (base original)
+   define la mayoría de textos a 7-10px en grises claros
+   (#879289 y similares) y alturas/recortes heredados; las
+   capas anteriores solo corregían las clases que tocaban.
+   Aquí se fija una escala tipográfica y de contraste única
+   para TODA la app, por encima de esa base.
+   ============================================================ */
+:root {
+  --v3-ink: #16241b;
+  --v3-ink-2: #31463a;
+  --v3-muted: #4f6055;
+  --v3-line: #cfc3a4;
+  --v3-line-soft: #ddd2b6;
+}
+body { font-size: 15.5px; line-height: 1.5; }
+
+/* --- Escala tipográfica única: nada por debajo de 12px --- */
+.content-wrap, .agronomic-chat, .auth-card, .user-admin, .notification-panel,
+.farm-parcel-popover, .apple-conditions-panel, .weather-conditions-panel { font-size: 15.5px; color: var(--v3-ink); }
+.content-wrap p, .content-wrap li, .agronomic-chat p, .auth-card p,
+.user-admin p, .user-admin li { font-size: 15px; line-height: 1.55; color: var(--v3-ink-2); }
+.content-wrap small, .agronomic-chat small, .auth-card small,
+.notification-panel small, .farm-parcel-popover small { font-size: 12.5px; line-height: 1.4; }
+.content-wrap label, .auth-card label, .user-admin label { font-size: 13.5px; color: var(--v3-ink-2); }
+.content-wrap button, .agronomic-chat button, .auth-card button,
+.user-admin button { font-size: 14px; }
+.content-wrap input, .content-wrap select, .content-wrap textarea,
+.auth-card input, .user-admin input, .user-admin select,
+.agronomic-chat textarea { font-size: 15px; color: var(--v3-ink); }
+.content-wrap h2 { font-size: clamp(22px, 2.6vw, 30px); color: var(--v3-pine); }
+.content-wrap h3 { font-size: 18px; color: var(--v3-pine); }
+.content-wrap strong { color: var(--v3-ink); }
+.section-kicker, .eyebrow, .apple-weather-kicker, .auth-kicker { font-size: 11.5px; }
+.metric-context, .irrigation-summary small, .report-metric small,
+.sensor-readings span, .sensor-identity small { font-size: 12px; }
+.kpi-detail, .history-note, .reference-source-note, .curve-footnote,
+.weather-source, .table-scroll-hint, .page-footer { font-size: 13px; color: var(--v3-muted); }
+.responsive-table th, .responsive-table td, .chat-table th, .chat-table td { font-size: 14px; }
+.chat-chart-label { font-size: 11px; fill: var(--v3-ink-2); }
+.chat-chart-legend { font-size: 12.5px; }
+.recharts-text, .recharts-cartesian-axis-tick text { font-size: 12.5px; fill: var(--v3-ink-2); }
+.recharts-legend-item-text { font-size: 13px; color: var(--v3-ink-2) !important; }
+
+/* --- Tarjetas: crecen con el contenido, sin recortes --- */
+.panel, .view-card, .metric-card, .table-card, .simulator-card, .ai-forecast-card,
+.sensor-card, .apple-current-card, .apple-hour-strip-card, .apple-daily-card,
+.apple-rain-card, .apple-irrigation-card, .apple-agronomic-card,
+.conditions-rain-card, .current-weather, .advice-list-card, .agronomic-card,
+.report-chart-card, .weather-hour-strip-card, .irrigation-summary {
+  height: auto; max-height: none; overflow: visible; color: var(--v3-ink);
+}
+.content-wrap p, .content-wrap li, .content-wrap td, .content-wrap th,
+.content-wrap span, .content-wrap strong, .content-wrap small {
+  overflow-wrap: anywhere;
+}
+.content-wrap .metric-reading strong, .content-wrap .irrigation-summary strong,
+.content-wrap .report-metric strong, .apple-current-main strong,
+.current-weather-temperature, .conditions-temperature-main { overflow-wrap: normal; }
+/* Sin ellipsis en tarjetas: el texto se ve entero (solo se mantiene
+   en breadcrumb de finca, opciones del selector y perfil lateral) */
+.sensor-identity h3, .sensor-identity p, .notification-item strong,
+.notification-item p, .advice-line strong, .advice-line p,
+.apple-daily-list > button > strong, .farm-parcel-option-copy small {
+  white-space: normal; overflow: visible; text-overflow: clip;
+}
+/* Iconos dentro de botones/kickers: tamaño legible, sin tapar texto */
+.section-kicker svg, .eyebrow svg, .content-wrap button svg,
+.apple-weather-actions svg, .mini-weather svg, .weather-source svg,
+.map-open-link svg, .advice-line svg, .indicator-row svg {
+  width: 18px; height: 18px; flex: none;
+}
+.metric-icon svg, .view-icon svg, .summary-icon svg { width: 20px; height: 20px; }
+
+/* --- Logo: «Smart» es blanco en el asset; va sobre pino, sin
+       recuadro blanco, recortado a su contenido (logo-dark.png).
+       En claro (login/informes) se usa logo-light.png. --- */
+.brand {
+  background: transparent; border: 0; box-shadow: none;
+  padding: 4px 2px 10px; margin-bottom: 20px;
+}
+.brand-logo { width: 100%; height: auto; max-height: 96px; object-fit: contain; object-position: left center; }
+.mobile-brand-mark { display: none; }
+.auth-logo-panel { background: var(--v3-card-2); padding: 22px; }
+.auth-logo { max-height: 130px; }
+.report-logo-image img { max-height: 72px; width: auto; }
+@media (max-width: 900px) {
+  .mobile-brand-mark {
+    display: block; width: 46px; height: 46px; flex: none;
+    object-fit: contain; border-radius: 13px;
+    background: var(--v3-pine); padding: 3px;
+  }
+  .topbar { gap: 10px; padding-left: 14px; padding-right: 14px; }
+}
+
+/* --- Administrar usuarios: enlace compacto en la sidebar,
+       ya no es una tarjeta flotante enorme --- */
+.admin-users-link {
+  position: static; display: flex; align-items: center; gap: 9px;
+  width: 100%; min-height: 42px; padding: 9px 14px;
+  border: 1px solid rgb(255 255 255 / 20%); border-radius: 13px;
+  background: transparent; color: #d7e5d2;
+  font-size: 13px; font-weight: 750; box-shadow: none;
+}
+.admin-users-link:hover { background: rgb(255 255 255 / 10%); color: #fff; border-color: rgb(255 255 255 / 32%); }
+.admin-users-mobile { display: none; }
+@media (max-width: 900px) {
+  .admin-users-mobile {
+    display: grid; place-items: center; width: 48px; height: 48px; flex: none;
+    border: 1.5px solid var(--v3-line); border-radius: 15px;
+    background: var(--v3-card); color: var(--v3-pine);
+  }
+  .content-wrap { padding-bottom: 120px; }
+}
+
+/* --- Orientación de riego: veredicto + 3 datos, de un vistazo --- */
+.irrigation-verdict-card { display: grid; gap: 8px; align-content: start; padding: 22px; }
+.irrigation-verdict {
+  margin: 2px 0 0; font-size: clamp(26px, 3vw, 34px); line-height: 1.1;
+  font-weight: 850; letter-spacing: -.025em; color: var(--v3-pine);
+}
+.verdict-water { border-left: 8px solid var(--v3-terra); }
+.verdict-water .irrigation-verdict { color: #9a4419; }
+.verdict-wait { border-left: 8px solid var(--v3-blue); }
+.verdict-wait .irrigation-verdict { color: var(--v3-blue); }
+.verdict-ok { border-left: 8px solid var(--v3-green); }
+.irrigation-verdict-note { margin: 0; font-size: 15px; color: var(--v3-ink-2); }
+.irrigation-facts {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px;
+}
+.irrigation-facts > span {
+  display: grid; gap: 2px; align-content: start; padding: 13px 14px;
+  border-radius: 14px; background: var(--v3-card-2); border: 1px solid var(--v3-line-soft);
+}
+.irrigation-facts small {
+  font-size: 11.5px; font-weight: 800; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--v3-muted);
+}
+.irrigation-facts strong { font-size: 23px; line-height: 1.1; color: var(--v3-pine); font-variant-numeric: tabular-nums; }
+.irrigation-facts em { font-style: normal; font-size: 12.5px; color: var(--v3-ink-2); }
+@media (max-width: 560px) {
+  .irrigation-facts { grid-template-columns: 1fr; }
+  .irrigation-facts > span { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .irrigation-facts em { grid-column: 1 / -1; }
+}
+/* Las demás menciones de orientación, legibles */
+.weather-irrigation-guidance, .apple-irrigation-card p { font-size: 15px; line-height: 1.55; }
+.weather-irrigation-guidance strong { display: block; margin-bottom: 4px; color: var(--v3-pine); }
+
+/* --- Sidebar y navegación: texto legible sobre pino --- */
+.nav-item { font-size: 15px; color: #e2eedd; }
+.side-section-label { font-size: 11px; color: #b7cdb2; }
+.connection-card strong { font-size: 14px; }
+.connection-card small { font-size: 12.5px; color: #c9dcc9; }
+.profile-row strong, .session-profile strong { font-size: 14.5px; }
+.profile-row small, .session-profile small { font-size: 12px; color: #c9dcc9; }
+.mobile-bottom-nav button { font-size: 11px; }
+@media (max-width: 560px) { .mobile-bottom-nav button { font-size: 10.5px; } }
+
+/* --- Asistente, login y administración: mismo sistema --- */
+.chat-welcome p, .chat-markdown { font-size: 15px; }
+.chat-context span, .chat-message small, .chat-compose small { font-size: 12.5px; }
+.chat-suggestions button { font-size: 13.5px; min-height: 44px; }
+.auth-description, .auth-notice { font-size: 15px; }
+.google-sign-in-button, .auth-secondary-button { min-height: 52px; font-size: 15px; }
+.user-admin { font-size: 15.5px; }
+.user-admin li { font-size: 15px; }

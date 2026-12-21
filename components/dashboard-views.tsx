@@ -407,6 +407,15 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
         : selectedDay.rain !== null && selectedDay.rain >= 4
           ? `Precipitación prevista: ${selectedDay.rain.toFixed(1)} mm (${displayWeatherValue(selectedDay.rainProbability, 0)}% de probabilidad). Revisa la humedad antes de posponer un riego.`
           : `Precipitación prevista: ${selectedDay.rain?.toFixed(1) ?? '—'} mm (${displayWeatherValue(selectedDay.rainProbability, 0)}% de probabilidad). Ajusta el riego según humedad y demanda.`
+  const irrigationVerdict = forecast.stale
+    ? { tone: 'wait', title: 'Actualiza los datos', note: 'La previsión está desactualizada: no planifiques el riego con ella.' }
+    : !selectedDay
+      ? { tone: 'wait', title: 'Sin previsión', note: 'No hay previsión meteorológica para orientar el riego.' }
+      : moisture !== undefined && moisture < threshold
+        ? { tone: 'water', title: 'Revisa el riego', note: 'La humedad está bajo el objetivo. Confirma en campo antes de decidir.' }
+        : selectedDay.rain !== null && selectedDay.rain >= 4
+          ? { tone: 'wait', title: 'Espera a la lluvia', note: 'Hay lluvia prevista hoy. Revisa la humedad antes de posponer un riego.' }
+          : { tone: 'ok', title: 'Sin urgencia hoy', note: 'Ajusta el riego según la humedad y la demanda del día.' }
   const updatedAt = forecast.updatedAt
     ? formatDisplayDate(forecast.updatedAt, { includeTime: true, includeSeconds: true, timeZone: timezone })
     : null
@@ -639,13 +648,14 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
         <div><span className="apple-indicator-icon apple-indicator-temperature"><Thermometer size={15}/></span><span>Helada / calor</span><strong className={`apple-indicator-state ${frost || heat ? 'state-warning' : 'state-good'}`}>{frost ? 'Riesgo de helada' : heat ? 'Riesgo de calor' : 'Sin riesgo previsto'}</strong></div>
         <div><span className="apple-indicator-icon apple-indicator-window"><Clock3 size={15}/></span><span>Ventana de tratamiento</span><strong className={`apple-indicator-state ${treatmentHour ? 'state-good' : 'state-neutral'}`}>{treatmentHour ? formatHour(treatmentHour.time) : 'Sin ventana clara'}</strong></div>
       </article>
-      {selectedDay && <article className="apple-irrigation-card">
-        <div className="section-kicker"><Droplets size={14}/> ORIENTACIÓN DE RIEGO</div>
-        <p>{irrigationGuidance}</p>
-        <div>
-          <span><small>Humedad VWC</small><strong>{moisture == null ? 'Sin datos' : `${moisture.toFixed(1)}%`}</strong></span>
-          <span><small>Umbral</small><strong>{threshold}%</strong></span>
-          <span><small>ET0</small><strong>{selectedDay.evapotranspiration == null ? 'Sin datos' : `${selectedDay.evapotranspiration.toFixed(1)} mm`}</strong></span>
+      {selectedDay && <article className={`apple-irrigation-card irrigation-verdict-card verdict-${irrigationVerdict.tone}`}>
+        <div className="section-kicker"><Droplets size={16}/> ORIENTACIÓN DE RIEGO</div>
+        <p className="irrigation-verdict">{irrigationVerdict.title}</p>
+        <p className="irrigation-verdict-note">{irrigationVerdict.note}</p>
+        <div className="irrigation-facts">
+          <span><small>Humedad del suelo</small><strong>{moisture == null ? 'Sin datos' : `${moisture.toFixed(1)}%`}</strong><em>{moisture == null ? 'Sin lectura de la sonda' : moisture < threshold ? `Bajo el objetivo (${threshold}%)` : `Sobre el objetivo (${threshold}%)`}</em></span>
+          <span><small>Lluvia prevista hoy</small><strong>{selectedDay.rain == null ? 'Sin datos' : `${selectedDay.rain.toFixed(1)} mm`}</strong><em>{selectedDay.rainProbability == null ? 'Probabilidad no disponible' : `${displayWeatherValue(selectedDay.rainProbability, 0)}% de probabilidad`}</em></span>
+          <span><small>Demanda del día (ET0)</small><strong>{selectedDay.evapotranspiration == null ? 'Sin datos' : `${selectedDay.evapotranspiration.toFixed(1)} mm`}</strong><em>Agua que pierde el cultivo hoy</em></span>
         </div>
       </article>}
     </div>
@@ -1623,7 +1633,7 @@ export function ReportsView({ probes, snapshots, selectedProbe, recommendations,
   }
 
   return <section className="view-stack report-view" id="informes-view">
-    <header className="report-print-header"><span className="report-logo-image"><img src="/logo_pdf.png" alt="Logotipo SmartSoil 5G"/></span></header>
+    <header className="report-print-header"><span className="report-logo-image"><img src="/logo-light.png" alt="Logotipo SmartSoil 5G"/></span></header>
     <div className="view-title report-title"><div><div className="section-kicker">INFORME AGRONÓMICO</div><h2>Resumen ejecutivo</h2><p>{scope === 'farm' ? selectedProbe.farm : joinLabelParts([displayParcel(selectedProbe), probeCropLabel(selectedProbe)])} · lecturas disponibles de las últimas 24 h.</p></div><div className="report-actions"><label className="report-scope">Alcance<select value={scope} onChange={(event) => setScope(event.target.value as 'probe' | 'farm')}><option value="probe">Parcela seleccionada</option><option value="farm">Toda la finca</option></select></label><button className="outline-button" onClick={exportExcel} disabled={exporting}><Download size={14}/> {exporting ? 'Preparando Excel…' : 'Exportar Excel'}</button><button className="outline-button" onClick={printReport}><Printer size={14}/> PDF / Imprimir</button></div></div>
     {exportError && <p className="report-export-error" role="alert">{exportError}</p>}
     <div className="report-identity view-card"><strong>{scope === 'farm' ? selectedProbe.farm : displayParcel(selectedProbe)}</strong><span>{scope === 'farm' ? `${visibleProbes.length} parcelas incluidas` : joinLabelParts([selectedProbe.farm, probeCropLabel(selectedProbe)])}</span><small>Cultivo: {scope === 'farm' ? 'Varios cultivos' : probeCropLabel(selectedProbe) || 'Sin especificar'} · Generado: {formatDisplayDate(reportGeneratedAt, { includeTime: true, includeSeconds: true })}</small></div>

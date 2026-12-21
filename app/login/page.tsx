@@ -34,7 +34,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="auth-screen">
       <section className="auth-card" aria-labelledby="login-title">
-        <div className="auth-logo-panel"><img src="/logo_pdf.png" alt="SmartSoil 5G" className="auth-logo" /></div>
+        <div className="auth-logo-panel"><img src="/logo-light.png" alt="SmartSoil 5G" className="auth-logo" /></div>
         <p className="auth-kicker">ACCESO SEGURO</p>
         <h1 id="login-title">Inicia sesión</h1>
         <p className="auth-description">Entra a tu espacio de trabajo con la cuenta autorizada para tu finca.</p>

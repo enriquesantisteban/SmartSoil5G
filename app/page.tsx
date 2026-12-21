@@ -29,5 +29,5 @@ export default async function Page() {
   const configuredProbeId = process.env.DENODL_DEVICE_ID?.trim()
   const initialProbeId = probes.some((probe) => probe.id === configuredProbeId) ? configuredProbeId! : probes[0]!.id
 
-  return <><SmartSoilDashboard initialProbeId={initialProbeId} probes={probes} account={session.user} />{session.user.role === 'admin' && <a className="admin-users-link" href="/admin/usuarios">Administrar usuarios</a>}</>
+  return <SmartSoilDashboard initialProbeId={initialProbeId} probes={probes} account={session.user} isAdmin={session.user.role === 'admin'} />
 }
