@@ -148,8 +148,12 @@ export function IrrigationPlanView({ probe, snapshot, forecast, agronomy }: {
   const volume = validLamina && validArea ? Math.round(effectiveLamina * area) : null
   const duration = volume !== null && validFlow ? volume / flow : null
 
-  const gaugeMax = Math.max(50, zoneHigh + 10, (moisture ?? 0) + 5)
-  const pct = (value: number) => `${Math.min(100, Math.max(0, (value / gaugeMax) * 100))}%`
+  /* Escala ajustada a los valores reales: umbral, zona objetivo y humedad
+     actual quedan siempre dentro del medidor y separados entre sí. */
+  const gaugeValues = [threshold, zoneLow, zoneHigh, ...(moisture === undefined ? [] : [moisture])]
+  const gaugeMin = Math.max(0, Math.floor(Math.min(...gaugeValues) - 6))
+  const gaugeMax = Math.max(gaugeMin + 20, Math.ceil(Math.max(...gaugeValues) + 6))
+  const pct = (value: number) => `${Math.min(100, Math.max(0, ((value - gaugeMin) / (gaugeMax - gaugeMin)) * 100))}%`
 
   const VerdictIcon = tone === 'water' ? Droplets : tone === 'ok' ? CheckCircle2 : tone === 'watch' ? Eye : Radio
 
@@ -165,7 +169,7 @@ export function IrrigationPlanView({ probe, snapshot, forecast, agronomy }: {
 
     <article className={`view-card irrigation-verdict tone-${tone}`}>
       <div className="irrigation-verdict-main">
-        <span className="irrigation-verdict-icon"><VerdictIcon size={30} aria-hidden="true"/></span>
+        <span className="irrigation-verdict-icon"><VerdictIcon size={24} aria-hidden="true"/></span>
         <div>
           <h3>{verdict}</h3>
           <p>{reason}</p>
@@ -239,13 +243,14 @@ export function IrrigationPlanView({ probe, snapshot, forecast, agronomy }: {
         : <>
           <div className="irrigation-gauge" role="img" aria-label={`Humedad ${moisture.toFixed(1)}%. Zona objetivo ${zoneLow} a ${zoneHigh}%. Umbral ${threshold}%.`}>
             <span className="irrigation-gauge-zone" style={{ left: pct(zoneLow), width: `calc(${pct(zoneHigh)} - ${pct(zoneLow)})` }}/>
-            <span className="irrigation-gauge-threshold" style={{ left: pct(threshold) }}/>
             <span className="irrigation-gauge-marker" style={{ left: pct(moisture) }}/>
+            <span className="irrigation-gauge-threshold" style={{ left: pct(threshold) }}/>
+            <span className="irrigation-gauge-threshold-label" style={{ left: pct(threshold) }}>Umbral {threshold}%</span>
           </div>
           <div className="irrigation-gauge-labels">
             <span><i className="legend-optimal"/> Zona objetivo {zoneLow}–{zoneHigh}%</span>
-            <span>Umbral {threshold}%</span>
-            <strong>Ahora {moisture.toFixed(1)}%</strong>
+            <span className="irrigation-legend-threshold"><i className="legend-threshold"/> Umbral {threshold}%</span>
+            <strong><i className="legend-now"/> Ahora {moisture.toFixed(1)}%</strong>
           </div>
           <dl className="irrigation-parcel-data">
             <div><dt>Última lectura</dt><dd>{moistureReading?.timestamp ? `${formatDisplayDate(moistureReading.timestamp, { includeTime: true })} · ${freshness.label}` : 'Sin fecha'}</dd></div>

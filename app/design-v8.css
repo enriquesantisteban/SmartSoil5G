@@ -2009,3 +2009,66 @@ body {
   .irrigation-key-data { grid-template-columns: minmax(0, 1fr); }
   .irrigation-calc-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* --- v13: Riego compacto, texto con contraste y medidor coherente --- */
+/* Cabecera proporcionada con el resto de pestañas */
+.irrigation-view .view-title h2 { font-size: 25px; }
+.irrigation-verdict { gap: 14px 22px; padding: 20px 22px; font-size: 15px; }
+.irrigation-verdict-main { gap: 14px; }
+.irrigation-verdict-icon { width: 52px; height: 52px; }
+.irrigation-verdict-main h3 { font-size: 26px; }
+.irrigation-verdict-main p { font-size: 15px; }
+.irrigation-amount strong { font-size: 30px; }
+.irrigation-key-data > div { padding: 12px 14px; }
+.irrigation-key-data dd { font-size: 20px; }
+/* Contraste: ningún texto secundario en gris pálido sobre fondos claros */
+.irrigation-view .section-kicker { color: #7c4a21; }
+.irrigation-amount small,
+.irrigation-key-data dt,
+.irrigation-key-data dd span,
+.irrigation-calc-grid label span,
+.irrigation-day-name small,
+.irrigation-note,
+.irrigation-parcel-data dt { color: var(--v3-ink-2); }
+.irrigation-calc-grid input::placeholder { color: var(--v3-ink-2); opacity: 1; }
+/* Medidor: una sola variable para banda y leyenda, mismo fondo blanco
+   debajo de ambas para que el verde se vea idéntico; umbral sólido,
+   por encima de banda y marcador, con etiqueta propia. */
+.irrigation-parcel {
+  --zone-fill: rgb(127 176 105 / 35%);
+  --zone-edge: #6a9a52;
+  --threshold: #7c4a21;
+}
+.irrigation-gauge { margin-top: 38px; background: #fff; }
+.irrigation-gauge-zone {
+  z-index: 1; background: var(--zone-fill);
+  border-left: 2px solid var(--zone-edge); border-right: 2px solid var(--zone-edge);
+}
+.irrigation-gauge-marker { z-index: 2; }
+.irrigation-gauge-threshold {
+  z-index: 3; top: -7px; bottom: -7px; width: 3px; margin-left: -1.5px;
+  border-left: none; background: var(--threshold); border-radius: 2px;
+}
+.irrigation-gauge-threshold-label {
+  position: absolute; z-index: 3; bottom: calc(100% + 12px);
+  transform: translateX(-50%); white-space: nowrap;
+  font-size: 13.5px; font-weight: 850; color: var(--threshold);
+}
+.irrigation-gauge-labels .legend-optimal { background: var(--zone-fill); border: 1.5px solid var(--zone-edge); }
+.irrigation-gauge-labels .legend-threshold {
+  width: 16px; height: 3px; border-radius: 2px; flex: none; background: var(--threshold);
+}
+.irrigation-gauge-labels .legend-now {
+  width: 14px; height: 14px; border-radius: 50%; flex: none;
+  background: var(--v3-blue); border: 2.5px solid #fff;
+  box-shadow: 0 1px 4px rgb(22 40 27 / 35%);
+}
+.irrigation-gauge-labels .irrigation-legend-threshold { color: var(--threshold); font-weight: 750; }
+.irrigation-gauge-labels strong { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 900px) {
+  .irrigation-view .view-title h2 { font-size: 22px; }
+  .irrigation-verdict { padding: 18px; }
+  .irrigation-verdict-icon { width: 48px; height: 48px; }
+  .irrigation-verdict-main h3 { font-size: 24px; }
+  .irrigation-amount strong { font-size: 27px; }
+}
