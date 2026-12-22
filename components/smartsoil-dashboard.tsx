@@ -259,7 +259,6 @@ export function SmartSoilDashboard({ initialProbeId, probes, account, isAdmin = 
       : { icon: Zap, color: 'rec-green', title: 'Seguimiento de conductividad', tag: 'SUELO', text: `Conductividad de poro ${poreConductivity === undefined ? 'sin lectura reciente' : `${poreConductivity.toFixed(2)} dS/m`}${apparentConductivity === undefined ? '' : ` · aparente ${apparentConductivity.toFixed(2)} dS/m`}. Vigila su tendencia para ajustar fertirrigación; no cambies dosis por una lectura aislada.` },
     { icon: Thermometer, color: 'rec-orange', title: 'Demanda atmosférica', tag: 'ET₀ + SUELO', text: `${peakEt !== null ? `ET₀ máxima prevista: ${peakEt.toFixed(1)} mm/día.` : 'ET₀ no disponible en la previsión.'} ${soilTemperature === undefined ? 'Sin lectura reciente de temperatura del suelo.' : `Temperatura del suelo: ${soilTemperature.toFixed(1)} °C.`} Ten en cuenta ambos datos al programar el riego de ${cropName}.` },
   ]
-  const adviceSummary = soilIsDry ? 'La sonda sugiere estrés hídrico: confirma la lectura y prioriza una decisión de riego.' : forecastRain !== null && forecastRain >= 4 ? 'Hay lluvia prevista; contrasta la precipitación con la humedad real antes de regar.' : 'Decide el riego con las últimas lecturas de humedad y la demanda prevista.'
   const metricOptions: Array<{ key: DenodlMeasurementKey; label: string; unit: string; color: string; Icon: typeof Droplets }> = [
     { key: 'humedad_volumetrica', label: 'Humedad volumétrica', unit: '% VWC', color: '#2f6f6a', Icon: Droplets },
     { key: 'tension_hidrica', label: 'Tensión hídrica', unit: 'kPa', color: '#8a5a33', Icon: Activity },
@@ -331,16 +330,6 @@ export function SmartSoilDashboard({ initialProbeId, probes, account, isAdmin = 
     : textureReference ?? (observedCropRange
       ? { ...observedCropRange, label: `${defaultMetricReference.label} · cultivo + serie`, source: 'observed' as const }
       : { ...defaultMetricReference, source: 'crop' as const })
-  const weatherReferenceContext = weatherIsStale && weatherSource === 'open-meteo'
-    ? 'Open-Meteo conserva datos anteriores desactualizados; no se usan para ajustar la recomendación.'
-    : weatherSource === 'open-meteo'
-      ? `Contexto Open-Meteo: ET₀ ${peakEt === null ? 'sin datos' : `máx. ${peakEt.toFixed(1)} mm/día`} y precipitación ${forecastRain === null ? 'sin datos completos' : `${forecastRain.toFixed(1)} mm prevista`}.`
-    : 'Open-Meteo no disponible; no se usa previsión meteorológica para el ajuste.'
-  const referenceSourceNote = metricReference.source === 'soil'
-    ? `Referencia basada en textura/configuración DENODL${soilSnapshot?.soilProfile?.name ? ` · ${soilSnapshot.soilProfile.name}` : ''}.`
-    : metricReference.source === 'denodl'
-      ? `${soilSnapshot?.soilProfile ? 'Textura configurada; ' : 'Sin textura configurada en DENODL ni en la ficha; '}referencia basada en criterios o pares tensión-humedad reales de DENODL. ${weatherReferenceContext}`
-      : `${soilSnapshot?.soilProfile ? 'Hay textura configurada, pero no rango favorable DENODL para esta métrica.' : 'Sin textura configurada en DENODL ni en la ficha.'} Estimación orientativa para ${selectedProbe.crop}${observedPrimaryValues.length ? `, contrastada con ${observedPrimaryValues.length} lecturas reales` : ', sin lecturas reales suficientes'}. ${weatherReferenceContext}`
   const primaryScale = adaptiveMetricScale(
     metricScales[activeMetric],
     activeMetric,
@@ -453,18 +442,17 @@ export function SmartSoilDashboard({ initialProbeId, probes, account, isAdmin = 
                   <YAxis yAxisId="primary" domain={primaryScale.domain} ticks={primaryScale.ticks} tick={{fill:'#6b7c4f',fontSize:9}} axisLine={false} tickLine={false} width={50} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${selectedMetric.label} (${selectedMetric.unit})`, angle: -90, position: 'insideLeft', fill: selectedMetric.color, fontSize: 10}}/>
                   {secondaryMetric && <YAxis yAxisId="secondary" orientation="right" domain={secondaryScale?.domain ?? [0, 1]} ticks={secondaryScale?.ticks} tick={{fill:secondaryMetric.color,fontSize:9}} axisLine={false} tickLine={false} width={60} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${secondaryMetric.label} (${secondaryMetric.unit})`, angle: 90, position: 'insideRight', fill: secondaryMetric.color, fontSize: 10}}/>}
                   <Tooltip content={<ChartTooltip labelFormatter={(value) => formatDisplayDate(Number(value), { includeTime: true })} valueFormatter={(entry) => { const metric = String(entry.name) === selectedMetric.label ? selectedMetric : secondaryMetric; return `${Number(entry.value).toFixed(2)} ${metric?.unit ?? ''}` }} />} cursor={{ stroke: '#8a5a33', strokeDasharray: '4 4' }}/>
-                  <ReferenceArea yAxisId="primary" y1={metricReference.min} y2={metricReference.max} fill="#6aa84f" fillOpacity={0.30} strokeOpacity={0} ifOverflow="hidden" zIndex={100}/><ReferenceLine yAxisId="primary" y={metricReference.max} stroke="#4a7c3a" strokeWidth={1.5} ifOverflow="hidden" zIndex={105}/><ReferenceLine yAxisId="primary" y={metricReference.min} stroke="#4a7c3a" strokeWidth={1.5} ifOverflow="hidden" zIndex={105}/>
+                  <ReferenceArea yAxisId="primary" y1={metricReference.min} y2={metricReference.max} fill="#7fb069" fillOpacity={0.25} strokeOpacity={0} ifOverflow="hidden" zIndex={100}/><ReferenceLine yAxisId="primary" y={metricReference.max} stroke="#6a9a52" strokeWidth={1.5} ifOverflow="hidden" zIndex={105}/><ReferenceLine yAxisId="primary" y={metricReference.min} stroke="#6a9a52" strokeWidth={1.5} ifOverflow="hidden" zIndex={105}/>
                   <Area yAxisId="primary" type="monotone" dataKey="primary" name={selectedMetric.label} stroke={selectedMetric.color} strokeWidth={2.7} fill="url(#historyPrimaryFill)" dot={false} activeDot={{r:4}} connectNulls zIndex={500}/>
                   <Line yAxisId="secondary" type="monotone" dataKey="secondary" name={secondaryMetric?.label ?? ''} stroke={secondaryMetric?.color ?? 'transparent'} strokeWidth={2.3} dot={false} activeDot={{r:4}} connectNulls zIndex={600}/>
                 </ComposedChart>
               </ResponsiveContainer>
               {historyLoading && <span className="history-loading">Actualizando…</span>}
             </div>
-            <div className="history-note">{historyData.length ? historyData.length + ' lecturas reales disponibles; escala en ' + selectedMetric.unit + (secondaryMetric ? ' y ' + secondaryMetric.unit : '') : 'Sin lecturas DENODL en el periodo seleccionado.'}</div>
-            <div className="chart-variable-legend"><span><i style={{background:selectedMetric.color}}/>{selectedMetric.label} (eje izquierdo)</span>{secondaryMetric && <span><i style={{background:secondaryMetric.color}}/>{secondaryMetric.label} (eje derecho)</span>}</div>
-            <div className="reference-legend"><span><i className="legend-optimal"/>{metricReference.label} {'\u00b7'} {metricReference.min.toFixed(2)}-{metricReference.max.toFixed(2)} {selectedMetric.unit}</span></div>
-            <p className="reference-source-note">{referenceSourceNote}</p>
-            {activeMetric === 'conductividad_poro' && <div className="pore-conductivity-note" role="note"><AlertTriangle size={15} aria-hidden="true"/><span>Esta medida se calculará solamente cuando la Tensión Hídrica esté entre 12 kPa y 160 kPa.</span></div>}<div className="advice-summary field-advice"><span className="summary-icon"><Check size={15}/></span><p><strong>{irrigationDecision}:</strong> {adviceSummary} {projectedMoisture == null ? '' : `Proyección IA: ${projectedMoisture.toFixed(1)}% a 72 h.`}</p></div><div className="mini-weather"><CloudRain size={15}/><span>{hasForecast ? `${forecastRain?.toFixed(1) ?? 'Sin datos'} mm lluvia · ET₀ máx. ${peakEt?.toFixed(1) ?? '—'} mm/día` : 'Sin previsión Open-Meteo disponible'}</span></div><div className="weather-source"><Wind size={13}/>{weatherStatus}</div></aside>
+            <div className="chart-variable-legend stats-chart-legend"><span><i style={{background:selectedMetric.color}}/>{selectedMetric.label} (eje izquierdo)</span>{secondaryMetric && <span><i style={{background:secondaryMetric.color}}/>{secondaryMetric.label} (eje derecho)</span>}<span><i className="legend-optimal"/>{metricReference.label} {'\u00b7'} {metricReference.min.toFixed(2)}-{metricReference.max.toFixed(2)} {selectedMetric.unit}</span></div>
+            <p className="stats-chart-note">{historyData.length ? `${historyData.length} lecturas en el periodo seleccionado.` : 'Sin lecturas DENODL en el periodo seleccionado.'}</p>
+            {activeMetric === 'conductividad_poro' && <div className="pore-conductivity-note" role="note"><AlertTriangle size={16} aria-hidden="true"/><span>Esta medida se calculará solamente cuando la Tensión Hídrica esté entre 12 kPa y 160 kPa.</span></div>}
+          </aside>
         </section>
         </>}</div>
         <footer className="page-footer"><span><span className={`footer-dot ${hydroBallData?.source === 'denodl' ? '' : 'footer-dot-muted'}`} /> {hydroBallData?.source === 'denodl' ? 'Lecturas de sensores recibidas' : 'Sin lecturas reales disponibles'}</span><span>Fuentes <i>·</i> {hydroBallData?.source === 'denodl' ? 'DENODL' : 'DENODL no disponible'} <i>·</i> {weatherStatus}</span></footer>

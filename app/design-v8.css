@@ -1846,3 +1846,24 @@ body {
   .alert-card { padding: 12px 14px; gap: 12px; }
   .alert-headline { font-size: 15px; }
 }
+
+/* --- v11: zona objetivo más clara, alertas cuadradas, pie de Estadísticas breve --- */
+.legend-optimal { background: rgb(127 176 105 / 35%); border: 1.5px solid #6a9a52; }
+.ai-result-grid > .ai-alert-list { padding: 18px; align-content: start; }
+.ai-alert-list .section-kicker, .ai-recommendation .section-kicker {
+  min-height: 20px; margin: 0; align-items: center; line-height: 1.2;
+}
+.ai-alert-list .section-kicker { margin-bottom: 4px; }
+.alert-card { align-items: center; }
+.alert-card-icon { display: grid; place-items: center; flex: none; }
+.alert-priority { align-self: center; }
+.stats-chart-legend { font-size: 14.5px; line-height: 1.5; margin-top: 12px; align-items: center; }
+.stats-chart-legend span { display: inline-flex; align-items: center; }
+.stats-chart-legend i { flex: none; }
+.stats-chart-legend .legend-optimal { width: 26px; height: 12px; border-radius: 3px; }
+.stats-chart-note { font-size: 14.5px; line-height: 1.5; color: var(--v3-muted); margin: 8px 0 0; }
+.stats-workspace .pore-conductivity-note { font-size: 14.5px; line-height: 1.5; margin-top: 10px; }
+@media (max-width: 900px) {
+  .ai-result-grid > .ai-alert-list { padding: 14px; }
+  .ai-recommendation { padding: 14px; }
+}
