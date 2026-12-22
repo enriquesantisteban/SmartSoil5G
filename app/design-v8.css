@@ -2189,3 +2189,87 @@ body {
   .day-detail-hours { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .day-detail-metrics strong { font-size: 21px; }
 }
+
+/* ============================================================
+   v16 · Detalle de día como Apple Weather: tarjeta cielo con
+   columnas por hora (hora, icono, grados), curva luminosa,
+   lluvia cian bajo la curva y fila de días con barra de rango.
+   ============================================================ */
+.day-apple-chart {
+  margin-top: 12px; padding: 14px 14px 10px; border: 0; border-radius: 20px;
+  color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 10px 24px rgb(18 53 29 / .18);
+}
+.day-apple-chart.sky-clear { background: linear-gradient(180deg, #2b74b8, #124f86); }
+.day-apple-chart.sky-cloudy { background: linear-gradient(180deg, #55748f, #2e4a63); }
+.day-apple-chart.sky-rain { background: linear-gradient(180deg, #2c5a82, #153a5c); }
+.day-apple-chart.sky-storm { background: linear-gradient(180deg, #3d4a73, #1d2749); }
+.day-apple-chart.sky-night { background: linear-gradient(180deg, #1d3a63, #0c1e3a); }
+.day-apple-chart-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.day-apple-chart-head strong { font-size: 19px; font-weight: 850; text-transform: capitalize; }
+.day-apple-chart-head span { font-size: 14px; font-weight: 700; color: rgb(255 255 255 / .88); }
+.day-apple-chart-head em { margin-left: auto; font-size: 13.5px; font-style: normal; font-weight: 750; color: rgb(255 255 255 / .92); }
+.day-apple-columns { position: relative; height: 76px; margin-top: 8px; }
+.day-apple-column {
+  position: absolute; top: 0; transform: translateX(-50%);
+  display: none; justify-items: center; gap: 3px; width: 54px; padding: 5px 0 4px;
+  border: 0; border-radius: 12px; background: transparent; color: #fff; cursor: pointer;
+}
+.day-apple-column.col-even { display: grid; }
+.day-apple-column:hover { background: rgb(255 255 255 / .14); }
+.day-apple-column.active { background: rgb(255 255 255 / .22); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35); }
+.day-apple-column time { font-size: 13px; font-weight: 750; color: rgb(255 255 255 / .88); }
+.day-apple-column strong { font-size: 16px; font-weight: 850; line-height: 1.1; }
+.day-apple-chart .weather-condition-sun { color: #ffd60a; }
+.day-apple-chart .weather-condition-cloud, .day-apple-chart .weather-condition-neutral { color: #fff; }
+.day-apple-chart .weather-condition-rain { color: #7ee7ff; }
+.day-apple-chart .weather-condition-moon { color: #e8efff; }
+.day-apple-chart .weather-condition-fog { color: #dbeafe; }
+.day-apple-chart .weather-condition-snow { color: #fff; }
+.day-apple-chart .weather-condition-storm { color: #ffd60a; }
+.day-apple-chart .weather-condition-partly .weather-icon-sun { color: #ffd60a; }
+.day-apple-chart .weather-condition-partly .weather-icon-cloud { color: #fff; }
+.day-apple-chart .weather-condition-moon-cloud .weather-icon-moon { color: #e8efff; }
+.day-apple-chart .weather-condition-moon-cloud .weather-icon-cloud { color: #dbeafe; }
+.day-apple-chart .day-temp-chart { max-height: 178px; }
+.day-apple-chart .day-temp-chart text { fill: #fff; paint-order: stroke; stroke: rgb(9 35 61 / .35); stroke-width: 3px; }
+.day-apple-chart .day-temp-extreme circle { fill: #fff; stroke: rgb(9 35 61 / .45); }
+.day-apple-chart .day-temp-now line { stroke: rgb(255 255 255 / .75); }
+.day-apple-chart .day-temp-now text { fill: #fff; }
+.day-apple-chart .day-temp-selected line { stroke: rgb(255 255 255 / .9); }
+.day-apple-chart .day-temp-selected circle { fill: #fff; stroke: rgb(9 35 61 / .55); }
+.day-apple-chart .day-temp-rain-bar { fill: #7ee7ff; opacity: .45; }
+.day-apple-rain-row { position: relative; height: 20px; }
+.day-apple-rain {
+  position: absolute; top: 0; transform: translateX(-50%); display: none;
+  font-size: 12.5px; font-weight: 850; color: #7ee7ff; white-space: nowrap;
+}
+.day-apple-rain.col-even { display: block; }
+.day-apple-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.day-apple-days > button {
+  display: grid; justify-items: center; gap: 3px; min-width: 0; padding: 10px 8px 9px;
+  border: 1.5px solid var(--v3-line-soft); border-radius: 16px; background: var(--v3-card-2);
+  color: var(--v3-ink); cursor: pointer;
+}
+.day-apple-days > button:hover { border-color: var(--v3-green); }
+.day-apple-days > button.active { background: var(--v3-green-soft); border-color: var(--v3-pine); box-shadow: inset 0 0 0 1px var(--v3-pine); }
+.day-apple-days small { font-size: 13px; font-weight: 850; text-transform: capitalize; color: var(--v3-ink-2); }
+.day-apple-days > button.active small { color: var(--v3-pine); }
+.day-apple-day-max { font-size: 16px; font-weight: 850; line-height: 1.1; }
+.day-apple-day-min { font-size: 14px; font-weight: 800; color: var(--v3-ink-2); line-height: 1.1; }
+.day-apple-day-bar { position: relative; width: 100%; height: 6px; border-radius: 999px; background: rgb(22 40 27 / .12); }
+.day-apple-day-bar i { position: absolute; top: 0; height: 100%; border-radius: 999px; }
+.day-apple-days em { font-size: 12.5px; font-style: normal; font-weight: 850; color: #14708c; }
+@media (max-width: 760px) {
+  .day-apple-chart { padding: 12px 10px 8px; border-radius: 18px; }
+  .day-apple-chart-head em { margin-left: 0; width: 100%; }
+  .day-apple-columns { height: 72px; }
+  .day-apple-column { width: 46px; }
+  .day-apple-column.col-even { display: none; }
+  .day-apple-column.col-tri { display: grid; }
+  .day-apple-rain.col-even { display: none; }
+  .day-apple-rain.col-tri { display: block; }
+  .day-apple-chart .day-temp-chart { max-height: 158px; }
+  .day-apple-days { gap: 5px; }
+  .day-apple-days > button { padding: 8px 4px; border-radius: 13px; }
+  .day-apple-days small { font-size: 12px; }
+}
