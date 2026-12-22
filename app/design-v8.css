@@ -2072,3 +2072,81 @@ body {
   .irrigation-verdict-main h3 { font-size: 24px; }
   .irrigation-amount strong { font-size: 27px; }
 }
+
+/* ============================================================
+   v14 · Detalle de día de Tiempo: una pantalla, sin scroll
+   lateral, jerarquía clara y hora a hora en rejilla.
+   ============================================================ */
+.day-detail-overlay { place-items: center; padding: 16px; overflow: hidden; }
+.day-detail-panel {
+  width: min(920px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; overflow-x: hidden;
+  padding: 22px 24px; font-size: 15px; line-height: 1.45; color: var(--v3-ink);
+  box-sizing: border-box;
+}
+.day-detail-panel *, .day-detail-panel *::before, .day-detail-panel *::after { box-sizing: border-box; }
+.day-detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.day-detail-heading { min-width: 0; }
+.day-detail-heading .section-kicker { color: #7c4a21; }
+.day-detail-heading h3 { margin: 3px 0 0; font-size: 24px; line-height: 1.2; color: var(--v3-pine); text-transform: capitalize; }
+.day-detail-summary { display: flex; align-items: center; gap: 9px; margin: 7px 0 0; font-size: 15px; font-weight: 700; color: var(--v3-ink-2); }
+.day-detail-close {
+  display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 46px;
+  padding: 10px 16px; border: 1.5px solid var(--v3-line); border-radius: 13px;
+  background: var(--v3-card); color: var(--v3-pine); font-size: 14.5px; font-weight: 850; cursor: pointer;
+}
+.day-detail-close:hover { background: var(--v3-green-soft); border-color: var(--v3-green); }
+.day-detail-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.day-detail-week > button {
+  display: grid; justify-items: center; gap: 1px; min-height: 54px; padding: 7px 4px;
+  border: 1.5px solid var(--v3-line-soft); border-radius: 13px; background: var(--v3-card-2);
+  color: var(--v3-ink-2); font-size: 14px; cursor: pointer;
+}
+.day-detail-week > button small { font-size: 12.5px; font-weight: 800; text-transform: capitalize; }
+.day-detail-week > button strong { font-size: 16px; color: var(--v3-ink); }
+.day-detail-week > button.active { background: var(--v3-pine); border-color: var(--v3-pine); color: #dce8c8; }
+.day-detail-week > button.active strong { color: #fff; }
+.day-detail-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.day-detail-metrics > div {
+  display: grid; align-content: start; gap: 3px; min-width: 0; padding: 14px 16px;
+  border: 1.5px solid var(--v3-line-soft); border-radius: 16px; background: var(--v3-card-2);
+}
+.day-detail-metric-label { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 850; letter-spacing: .04em; text-transform: uppercase; color: #7c4a21; }
+.day-detail-metrics strong { font-size: 26px; line-height: 1.15; color: var(--v3-pine); }
+.day-detail-metrics strong small { font-size: 14px; font-weight: 750; color: var(--v3-ink-2); }
+.day-detail-metrics > div > span:last-child { font-size: 14px; color: var(--v3-ink-2); overflow-wrap: anywhere; }
+.day-detail-irrigation {
+  display: flex; align-items: center; gap: 10px; margin: 14px 0 0; padding: 13px 16px;
+  border: 1.5px solid var(--v3-line); border-radius: 14px; background: var(--v3-green-soft);
+  font-size: 15px; color: var(--v3-ink);
+}
+.day-detail-irrigation svg { flex: none; color: var(--v3-pine); }
+.day-detail-hours-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 18px; }
+.day-detail-hours-head h4 { margin: 0; font-size: 17px; color: var(--v3-pine); }
+.day-detail-hours-head span { font-size: 14px; font-weight: 700; color: var(--v3-ink-2); }
+.day-detail-hours { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.day-detail-hours > button {
+  display: grid; justify-items: center; gap: 3px; min-width: 0; padding: 9px 2px 8px;
+  border: 1.5px solid var(--v3-line-soft); border-radius: 13px; background: var(--v3-card);
+  color: var(--v3-ink); cursor: pointer;
+}
+.day-detail-hours > button:hover { border-color: var(--v3-green); background: var(--v3-green-soft); }
+.day-detail-hours > button.active { border-color: var(--v3-pine); background: var(--v3-green-soft); box-shadow: inset 0 0 0 1px var(--v3-pine); }
+.day-detail-hours time { font-size: 13px; font-weight: 800; color: var(--v3-ink-2); }
+.day-detail-hours strong { font-size: 15.5px; line-height: 1.1; }
+.day-detail-hours small { font-size: 12.5px; font-weight: 700; color: var(--v3-ink-2); }
+.day-detail-hours small.day-detail-rain-high { color: #1d5c57; font-weight: 900; }
+.day-detail-empty { margin: 10px 0 0; padding: 14px 16px; border-radius: 13px; background: var(--v3-card-2); font-size: 14.5px; color: var(--v3-ink-2); }
+.day-detail-secondary { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--v3-line-soft); }
+.day-detail-secondary > span { display: inline-flex; align-items: center; gap: 7px; font-size: 14.5px; color: var(--v3-ink-2); }
+.day-detail-secondary svg { flex: none; color: var(--v3-pine); }
+@media (max-width: 760px) {
+  .day-detail-overlay { padding: 0; place-items: end stretch; }
+  .day-detail-panel { width: 100%; max-height: 94dvh; border-radius: 22px 22px 0 0; padding: 18px 16px 20px; }
+  .day-detail-heading h3 { font-size: 21px; }
+  .day-detail-close { min-height: 44px; padding: 9px 13px; }
+  .day-detail-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .day-detail-metrics strong { font-size: 23px; }
+  .day-detail-hours { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .day-detail-week { gap: 5px; }
+  .day-detail-week > button { min-height: 50px; padding: 6px 2px; }
+}
