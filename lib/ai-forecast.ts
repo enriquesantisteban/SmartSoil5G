@@ -152,16 +152,16 @@ export function createAiForecast(input: {
   if (crossing) alerts.push(`Déficit hídrico previsto hacia ${crossing.label} si no se riega.`)
   if (weather.slice(0, 3).some((day) => day.temperatureMax >= (probe.crop.toLowerCase().includes('tomate') ? 35 : 38))) alerts.push(`Riesgo de estrés térmico para ${probe.crop} en las próximas 72 horas.`)
   const latestTension = snapshot.series.tension_hidrica?.at(-1)?.value
-  if ((apparentConductivityHistory.latest !== null && apparentConductivityHistory.latest >= 2.5) || (poreConductivityHistory.latest !== null && poreConductivityHistory.latest >= 3)) alerts.push('Conductividad elevada: revisar salinidad, drenaje y calidad del agua antes de ajustar fertirrigacion.')
-  else if (apparentConductivityHistory.trend > 0.1 || poreConductivityHistory.trend > 0.1) alerts.push('La conductividad está aumentando en las últimas lecturas; vigila drenaje, agua y fertirrigación.')
+  if ((apparentConductivityHistory.latest !== null && apparentConductivityHistory.latest >= 2.5) || (poreConductivityHistory.latest !== null && poreConductivityHistory.latest >= 3)) alerts.push('Conductividad elevada: revisa salinidad y drenaje.')
+  else if (apparentConductivityHistory.trend > 0.1 || poreConductivityHistory.trend > 0.1) alerts.push('Conductividad en aumento: vigila drenaje y fertirrigación.')
   if (latestTension !== undefined && latestTension >= 50) alerts.push(`Tensión hídrica elevada: ${latestTension.toFixed(1)} kPa.`)
   const nextRain = weather.slice(0, 3).reduce((sum, day) => sum + day.rain, 0)
-  if (nextRain >= 8) alerts.push(`Ahorro potencial de riego: ${nextRain.toFixed(1)} mm de lluvia previstos en 72 horas.`)
-  if (measuredMoisture === null) alerts.push('No se han recibido lecturas de humedad del suelo para esta parcela. Comprueba la conexi\u00f3n de la sonda y vuelve a intentarlo.')
-  else if (!historySufficient) alerts.push(`Hay ${dailyMoisture.length} d\u00edas con lecturas; hacen falta al menos 3 d\u00edas para calibrar la tendencia. La proyecci\u00f3n es orientativa.`)
+  if (nextRain >= 8) alerts.push(`Lluvia prevista: ${nextRain.toFixed(1)} mm en 72 h.`)
+  if (measuredMoisture === null) alerts.push('Sin lecturas de humedad: comprueba la sonda.')
+  else if (!historySufficient) alerts.push(`Solo ${dailyMoisture.length} d\u00edas de lecturas: proyecci\u00f3n orientativa.`)
   if (!alerts.length) alerts.push(weather.length
-    ? 'Sin cruce del umbral crítico en la proyección; seguir monitorizando la humedad.'
-    : 'No hay previsión meteorológica para calcular una proyección; monitoriza la humedad medida.')
+    ? 'Sin cruce del umbral en la proyección.'
+    : 'Sin previsión meteorológica: vigila la humedad medida.')
 
   const target = threshold + 5
   const rainCredit = weather.slice(0, 2).reduce((sum, day) => sum + day.rain * effectiveRain, 0)
@@ -170,12 +170,12 @@ export function createAiForecast(input: {
   const irrigationNeeded = measuredMoisture !== null && (measuredMoisture < threshold || (measuredTension !== null && measuredTension >= 50) || forecastStressSoon)
   const waterLitresPerM2 = !irrigationNeeded || measuredMoisture === null ? 0 : Number(Math.max(0, (target - measuredMoisture) * 3 - rainCredit).toFixed(1))
   const recommendation = measuredMoisture === null
-    ? { text: 'A\u00fan no puedo recomendar un riego: falta una lectura de humedad de esta parcela. Comprueba que la sonda est\u00e9 conectada y vuelve a consultar cuando llegue una medida.', waterLitresPerM2: 0, reason: 'No se ha recibido ninguna lectura de humedad del suelo para esta parcela.' }
+    ? { text: 'Sin lectura de humedad: revisa la sonda.', waterLitresPerM2: 0, reason: 'No hay medida para decidir el riego.' }
     : waterLitresPerM2 > 0
-      ? { text: `Valora aplicar ${waterLitresPerM2} L/m² y vuelve a comprobar la sonda después del riego.`, waterLitresPerM2, reason: `La humedad actual o la proyección a 48 h alcanza el umbral de ${threshold}% VWC${measuredTension !== null && measuredTension >= 50 ? ` y la tensión es elevada (${measuredTension.toFixed(1)} kPa)` : ''}. Se estima una reposición hasta ${target}% descontando la respuesta a la lluvia estimada en ${effectiveRain.toFixed(2)} puntos VWC/mm${rainEvents.length ? ' según el histórico' : ' con un valor orientativo por falta de eventos históricos'}. Conversión orientativa para 30 cm de raíz: 1 punto VWC ≈ 3 L/m².` }
+      ? { text: `Riega unos ${waterLitresPerM2} L/m² y vuelve a medir después.`, waterLitresPerM2, reason: `Humedad ${measuredMoisture.toFixed(1)}% VWC · umbral ${threshold}% · objetivo ${target}%${measuredTension !== null && measuredTension >= 50 ? ` · tensión ${measuredTension.toFixed(1)} kPa` : ''}.` }
       : weather.length === 0
-        ? { text: 'La lectura está por encima del umbral actual. Sin previsión meteorológica no puedo estimar su evolución; vuelve a medir y consulta de nuevo cuando haya datos de clima.', waterLitresPerM2: 0, reason: `Humedad actual ${measuredMoisture.toFixed(1)}% VWC frente al umbral de ${threshold}%.${measuredTension === null ? '' : ` La tensión medida es ${measuredTension.toFixed(1)} kPa.`}` }
-        : { text: 'No hace falta regar ahora: la humedad se mantiene por encima del umbral y no se prevé que lo cruce en las próximas 48 h. Vuelve a medir mañana y ajusta según la tendencia y la lluvia.', waterLitresPerM2: 0, reason: `Humedad actual ${measuredMoisture.toFixed(1)}% VWC frente al umbral de ${threshold}%; no se detecta déficit actual o próximo${measuredTension === null ? '' : ` y la tensión es ${measuredTension.toFixed(1)} kPa`}.` }
+        ? { text: 'Por encima del umbral. Sin previsión: vuelve a medir mañana.', waterLitresPerM2: 0, reason: `Humedad ${measuredMoisture.toFixed(1)}% VWC · umbral ${threshold}%${measuredTension === null ? '' : ` · tensión ${measuredTension.toFixed(1)} kPa`}.` }
+        : { text: 'No hace falta regar ahora. Vuelve a medir mañana.', waterLitresPerM2: 0, reason: `Humedad ${measuredMoisture.toFixed(1)}% VWC · umbral ${threshold}%${measuredTension === null ? '' : ` · tensión ${measuredTension.toFixed(1)} kPa`} · sin cruce previsto en 48 h.` }
 
   return {
     probeId: probe.id, crop: probe.crop, source: historySufficient ? 'model' : 'fallback', historySufficient,

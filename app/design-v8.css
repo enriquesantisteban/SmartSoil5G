@@ -1810,3 +1810,39 @@ body {
   .ai-insights-toggle-copy small { white-space: normal; }
   .chart-tooltip, .ai-chart-tooltip { min-width: 180px; font-size: 13px; }
 }
+
+/* --- v10: zona objetivo verde, alertas escaneables, acción breve --- */
+.legend-optimal { background: rgb(106 168 79 / 45%); border: 1.5px solid #4a7c3a; }
+.ai-insights-toggle-copy small { font-size: 13.5px; font-weight: 700; color: var(--v3-ink-2); }
+.ai-result-grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 16px; }
+.ai-alert-list { gap: 10px; }
+.alert-card {
+  align-items: center; gap: 14px; padding: 14px 16px;
+  background: #fff; border: 1.5px solid var(--v3-line-soft);
+  border-left: 6px solid var(--v3-green); border-radius: 14px;
+}
+.alert-card.alert-high { background: #fffaf0; border-color: #e8cf9e; border-left-color: #d99a26; }
+.alert-card.alert-info { background: #fff; border-left-color: #4a7c3a; }
+.alert-card-icon {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: #e6efe0; color: #1e4d2b;
+}
+.alert-high .alert-card-icon { background: #fbeecd; color: #8a5a00; }
+.alert-card-copy { flex: 1; gap: 2px; }
+.alert-headline { font-size: 15.5px; font-weight: 800; line-height: 1.35; color: var(--v3-ink); overflow-wrap: anywhere; }
+.alert-card-copy p { font-size: 14px; line-height: 1.45; color: var(--v3-muted); overflow-wrap: anywhere; }
+.alert-priority {
+  flex: none; padding: 5px 10px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 850; letter-spacing: .08em; text-transform: uppercase;
+  background: #e6efe0; color: #1e4d2b;
+}
+.alert-high .alert-priority { background: #fbeecd; color: #8a5a00; }
+.ai-no-alerts { font-size: 15px; padding: 14px 16px; background: #fff; border: 1.5px solid var(--v3-line-soft); border-left: 6px solid #4a7c3a; border-radius: 14px; color: var(--v3-ink-2); }
+.ai-recommendation { gap: 8px; padding: 18px; }
+.ai-recommendation > strong { font-size: 19px; line-height: 1.35; }
+.ai-recommendation > p { font-size: 14.5px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) {
+  .ai-result-grid { grid-template-columns: minmax(0, 1fr); }
+  .alert-card { padding: 12px 14px; gap: 12px; }
+  .alert-headline { font-size: 15px; }
+}
