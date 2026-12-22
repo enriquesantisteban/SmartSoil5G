@@ -2150,3 +2150,42 @@ body {
   .day-detail-week { gap: 5px; }
   .day-detail-week > button { min-height: 50px; padding: 6px 2px; }
 }
+
+/* ============================================================
+   v15 · Gráfica de temperatura estilo Apple Weather en el
+   detalle de día; rejilla hora a hora más compacta para que
+   todo siga cabiendo en una pantalla.
+   ============================================================ */
+.day-detail-panel { padding: 18px 22px; }
+.day-detail-week { margin-top: 12px; }
+.day-detail-week > button { min-height: 48px; }
+.day-detail-metrics { margin-top: 12px; }
+.day-detail-metrics > div { padding: 11px 14px; }
+.day-detail-metrics strong { font-size: 23px; }
+.day-detail-irrigation { margin-top: 11px; padding: 11px 14px; }
+.day-temp-chart-wrap { margin-top: 12px; padding: 6px 8px 2px; border: 1.5px solid var(--v3-line-soft); border-radius: 16px; background: var(--v3-card); }
+.day-temp-chart { display: block; width: 100%; height: auto; max-height: 218px; touch-action: pan-y; cursor: crosshair; outline: none; }
+.day-temp-chart:focus-visible { outline: 2.5px solid var(--v3-green); outline-offset: 2px; border-radius: 10px; }
+.day-temp-chart text { font-size: 14.5px; font-weight: 800; fill: var(--v3-ink-2); }
+.day-temp-axis { font-size: 13px !important; font-weight: 700 !important; fill: var(--v3-ink-2); }
+.day-temp-extreme circle { fill: var(--v3-card); stroke: var(--v3-pine); stroke-width: 2.5; }
+.day-temp-extreme text { fill: var(--v3-pine); }
+.day-temp-now line { stroke: #7c4a21; stroke-width: 2; stroke-dasharray: 4 4; }
+.day-temp-now text { fill: #7c4a21; }
+.day-temp-selected line { stroke: var(--v3-pine); stroke-width: 2; }
+.day-temp-selected circle { fill: var(--v3-pine); stroke: #fff; stroke-width: 2.5; }
+.day-temp-selected text { fill: var(--v3-pine); font-size: 15.5px; }
+.day-temp-rain-bar { fill: #2f6f6a; opacity: .38; }
+.day-temp-rain-note { margin: 0; padding: 0 4px 6px; font-size: 13px; font-weight: 700; color: #1d5c57; }
+.day-detail-hours-head { margin-top: 13px; }
+.day-detail-hours { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.day-detail-hours > button { padding: 6px 1px 5px; gap: 2px; border-radius: 11px; }
+.day-detail-secondary { margin-top: 12px; padding-top: 11px; }
+@media (max-width: 760px) {
+  .day-detail-panel { padding: 16px 14px 18px; }
+  .day-temp-chart { max-height: 190px; }
+  .day-temp-chart text { font-size: 17px; }
+  .day-temp-axis { font-size: 15px !important; }
+  .day-detail-hours { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .day-detail-metrics strong { font-size: 21px; }
+}

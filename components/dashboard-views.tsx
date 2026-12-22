@@ -137,6 +137,126 @@ function precipitationStatus(rain: number | null, probability: number | null) {
   return 'Sin lluvia significativa prevista'
 }
 
+
+function temperatureColor(temp: number) {
+  if (temp <= 0) return '#3a7ca5'
+  if (temp <= 10) return '#2f8f83'
+  if (temp <= 20) return '#5da85f'
+  if (temp <= 28) return '#d9a441'
+  return '#c96a2e'
+}
+
+/** Gráfica de temperatura hora a hora estilo Apple Weather: curva suave con
+ * degradado según temperatura, mín/máx etiquetados, lluvia discreta y scrub. */
+function DayTemperatureChart({ hours, selectedIndex, onSelect, nowHour }: {
+  hours: HourlyWeather[]
+  selectedIndex: number | null
+  onSelect: (index: number) => void
+  nowHour: number | null
+}) {
+  const points = hours
+    .map((hour, index) => ({ hour, index, value: hour.temperature, hourOfDay: Number(hour.time.slice(11, 13)) }))
+    .filter((point): point is typeof point & { value: number } => point.value !== null)
+  if (points.length < 2) return <p className="day-detail-empty">Sin temperaturas por horas para dibujar la gráfica.</p>
+
+  const width = 720, height = 208
+  const padL = 30, padR = 30, padT = 36, padB = 30
+  const plotW = width - padL - padR, plotH = height - padT - padB
+  const values = points.map((point) => point.value)
+  const rawMin = Math.min(...values), rawMax = Math.max(...values)
+  const domainMin = rawMin - 2, domainMax = rawMax + 2
+  const x = (hourOfDay: number) => padL + (hourOfDay / 23) * plotW
+  const y = (value: number) => padT + (1 - (value - domainMin) / (domainMax - domainMin)) * plotH
+  const coords = points.map((point) => ({ ...point, x: x(point.hourOfDay), y: y(point.value) }))
+  const linePath = smoothChartPath(coords)
+  const areaPath = `${linePath} L ${coords[coords.length - 1].x} ${padT + plotH} L ${coords[0].x} ${padT + plotH} Z`
+  const minPoint = coords.reduce((best, point) => point.value < best.value ? point : best, coords[0])
+  const maxPoint = coords.reduce((best, point) => point.value > best.value ? point : best, coords[0])
+  const selected = selectedIndex !== null ? coords.find((point) => point.index === selectedIndex) : undefined
+  const hasRain = hours.some((hour) => (hour.rainProbability ?? 0) >= 10 || (hour.rain ?? 0) > 0)
+  const gradientStops = [35, 28, 20, 10, 0, -5]
+    .map((temp) => ({ temp, offset: Math.min(1, Math.max(0, (y(temp) - padT) / plotH)) }))
+    .sort((a, b) => a.offset - b.offset)
+  const clampLabelX = (value: number) => Math.min(width - 62, Math.max(62, value))
+
+  const pickFromClientX = (clientX: number, target: SVGSVGElement) => {
+    const rect = target.getBoundingClientRect()
+    const ratio = Math.min(1, Math.max(0, ((clientX - rect.left) / rect.width * width - padL) / plotW))
+    const targetHour = ratio * 23
+    const nearest = coords.reduce((best, point) =>
+      Math.abs(point.hourOfDay - targetHour) < Math.abs(best.hourOfDay - targetHour) ? point : best, coords[0])
+    onSelect(nearest.index)
+  }
+  const handlePointer = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (event.type === 'pointerdown') event.currentTarget.setPointerCapture(event.pointerId)
+    if (event.type === 'pointermove' && event.buttons === 0 && event.pointerType === 'mouse') {
+      pickFromClientX(event.clientX, event.currentTarget); return
+    }
+    if (event.buttons > 0 || event.type === 'pointerdown') pickFromClientX(event.clientX, event.currentTarget)
+  }
+  const handleKeys = (event: React.KeyboardEvent) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const current = selectedIndex ?? minPoint.index
+    const next = Math.min(hours.length - 1, Math.max(0, current + (event.key === 'ArrowRight' ? 1 : -1)))
+    onSelect(next)
+  }
+
+  return <div className="day-temp-chart-wrap">
+    <svg
+      className="day-temp-chart" viewBox={`0 0 ${width} ${height}`} role="img" tabIndex={0}
+      aria-label={`Temperatura por horas: mínima ${Math.round(rawMin)} grados a las ${formatHour(minPoint.hour.time)}, máxima ${Math.round(rawMax)} grados a las ${formatHour(maxPoint.hour.time)}. Usa las flechas para recorrer las horas.`}
+      onPointerDown={handlePointer} onPointerMove={handlePointer} onKeyDown={handleKeys}
+    >
+      <defs>
+        <linearGradient id="day-temp-stroke" x1="0" y1={padT} x2="0" y2={padT + plotH} gradientUnits="userSpaceOnUse">
+          {gradientStops.map((stop) => <stop key={stop.temp} offset={stop.offset} stopColor={temperatureColor(stop.temp)}/>)}
+        </linearGradient>
+        <linearGradient id="day-temp-fill" x1="0" y1={padT} x2="0" y2={padT + plotH} gradientUnits="userSpaceOnUse">
+          {gradientStops.map((stop) => <stop key={stop.temp} offset={stop.offset} stopColor={temperatureColor(stop.temp)} stopOpacity="0.28"/>)}
+          <stop offset="1" stopColor={temperatureColor(domainMin)} stopOpacity="0.04"/>
+        </linearGradient>
+      </defs>
+      {hasRain && hours.map((hour) => {
+        const probability = hour.rainProbability ?? 0
+        if (probability < 5) return null
+        const barHeight = (probability / 100) * 44
+        return <rect key={hour.time} x={x(Number(hour.time.slice(11, 13))) - 7} y={padT + plotH - barHeight}
+          width="14" height={barHeight} rx="3" className="day-temp-rain-bar"/>
+      })}
+      <path d={areaPath} fill="url(#day-temp-fill)"/>
+      <path d={linePath} fill="none" stroke="url(#day-temp-stroke)" strokeWidth="3.5" strokeLinecap="round"/>
+      {nowHour !== null && <g className="day-temp-now">
+        <line x1={x(nowHour)} x2={x(nowHour)} y1={padT - 8} y2={padT + plotH}/>
+        <text x={clampLabelX(x(nowHour))} y={padT - 14} textAnchor="middle">Ahora</text>
+      </g>}
+      <g className="day-temp-extreme">
+        <circle cx={maxPoint.x} cy={maxPoint.y} r="4.5"/>
+        <text x={clampLabelX(maxPoint.x)} y={Math.max(14, maxPoint.y - 12)} textAnchor="middle">
+          Máx. {Math.round(maxPoint.value)}° · {formatHour(maxPoint.hour.time)}
+        </text>
+        <circle cx={minPoint.x} cy={minPoint.y} r="4.5"/>
+        <text x={clampLabelX(minPoint.x)} y={Math.min(height - padB + 2, minPoint.y + 20)} textAnchor="middle">
+          Mín. {Math.round(minPoint.value)}° · {formatHour(minPoint.hour.time)}
+        </text>
+      </g>
+      {selected && <g className="day-temp-selected">
+        <line x1={selected.x} x2={selected.x} y1={padT - 6} y2={padT + plotH}/>
+        <circle cx={selected.x} cy={selected.y} r="6"/>
+        <text x={clampLabelX(selected.x)} y={Math.max(14, selected.y - 14)} textAnchor="middle">
+          {formatHour(selected.hour.time)} · {Math.round(selected.value)}°
+        </text>
+      </g>}
+      {[0, 3, 6, 9, 12, 15, 18, 21].map((hourOfDay) => (
+        <text key={hourOfDay} x={x(hourOfDay)} y={height - 8} textAnchor="middle" className="day-temp-axis">
+          {String(hourOfDay).padStart(2, '0')}h
+        </text>
+      ))}
+    </svg>
+    {hasRain && <p className="day-temp-rain-note">Barras teal: probabilidad de lluvia por hora (alto = %).</p>}
+  </div>
+}
+
 export function WeatherView({ forecast, loading, validating, error, manualRefreshError, refreshing, onRefresh, probe, moisture, tension }: {
   forecast: WeatherForecast
   loading: boolean
@@ -434,11 +554,20 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
           <span><strong>Para el riego:</strong> {dayImplication}</span>
         </p>
 
+        <DayTemperatureChart
+          hours={hours}
+          selectedIndex={scrubIndex !== null ? Math.round(scrubIndex) : null}
+          onSelect={setScrubIndex}
+          nowHour={selectedDay.date === todayDate && currentForecastTime?.slice(0, 10) === todayDate
+            ? Number(currentForecastTime.slice(11, 13)) + Number(currentForecastTime.slice(14, 16)) / 60
+            : null}
+        />
+
         <div className="day-detail-hours-head">
           <h4>Hora a hora</h4>
           <span>{scrubbedHour
             ? `${formatHour(scrubbedHour.time)} · ${scrubbedHour.temperature == null ? '—' : `${scrubbedHour.temperature.toFixed(0)}°`} · lluvia ${formatWeatherMeasure(scrubbedHour.rain, 'mm')} (${scrubbedHour.rainProbability == null ? '—' : `${Math.round(scrubbedHour.rainProbability)}%`}) · viento ${formatWeatherMeasure(scrubbedHour.wind, 'km/h', 0)}`
-            : 'Toca una hora para ver su detalle'}</span>
+            : 'Recorre la gráfica o toca una hora'}</span>
         </div>
         {hours.length ? <div className="day-detail-hours">
           {hours.map((hour, index) => <button
