@@ -1635,3 +1635,178 @@ body {
   .irrigation-verdict { font-size: 25px; }
   .apple-daily-list > button { grid-template-columns: 70px 30px 36px minmax(36px, 1fr) 36px; }
 }
+
+/* ============================================================
+   v9 · Revisión de escritorio de Enrique
+   Selector de finca como tarjeta en la sidebar, tooltips de
+   gráfica claros y legibles, alertas IA contraíbles de verdad,
+   series comparadas con colores distintos y tipografía del
+   Resumen igualada. Paleta de campo v8 intacta.
+   ============================================================ */
+
+/* --- Selector de finca: en escritorio vive en la sidebar --- */
+@media (min-width: 901px) {
+  .farm-parcel-control-topbar { display: none; }
+  .topbar { min-height: 68px; }
+}
+.farm-parcel-control-sidebar { margin: 2px 0 20px; }
+.farm-parcel-trigger-sidebar {
+  display: grid; gap: 3px; width: 100%; max-width: 100%; min-height: 0;
+  padding: 16px 18px; text-align: left;
+  border: 1px solid rgb(255 255 255 / 22%); border-radius: 18px;
+  background: rgb(255 255 255 / 8%); color: #eef6ea; box-shadow: none;
+}
+.farm-parcel-trigger-sidebar:hover {
+  border-color: rgb(220 232 200 / 65%); background: rgb(255 255 255 / 13%);
+  transform: none;
+}
+.farm-card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 5px;
+}
+.farm-card-label {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 850; letter-spacing: .18em; color: #b9d6ae;
+}
+.farm-card-change {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  padding: 5px 11px; border-radius: 999px;
+  background: var(--v3-lime); color: var(--v3-pine);
+  font-size: 12px; font-weight: 850;
+}
+.farm-card-change .farm-parcel-trigger-chevron { color: var(--v3-pine); transition: transform .18s; }
+.farm-parcel-trigger-sidebar[aria-expanded="true"] .farm-parcel-trigger-chevron { transform: rotate(180deg); }
+.farm-card-name {
+  display: block; font-size: 21px; line-height: 1.15; font-weight: 850;
+  letter-spacing: -.015em; color: #fff; overflow-wrap: anywhere;
+}
+.farm-card-detail { display: block; font-size: 14px; font-weight: 650; color: #dce8c8; overflow-wrap: anywhere; }
+.farm-card-probe { display: block; margin-top: 3px; font-size: 12.5px; color: #b9d6ae; overflow-wrap: anywhere; }
+/* Desplegable de la sidebar: flotante a la derecha, con aire */
+@media (min-width: 901px) {
+  .farm-parcel-control-sidebar .farm-parcel-popover {
+    position: fixed; top: 118px; left: calc(var(--v3-sidebar-w) + 18px);
+    width: min(460px, calc(100vw - var(--v3-sidebar-w) - 48px));
+    max-height: calc(100dvh - 150px); z-index: 70;
+  }
+}
+@media (max-width: 900px) {
+  .farm-parcel-control-sidebar { display: none; }
+}
+
+/* --- Tooltips de gráficas: claros, texto oscuro, serie por color --- */
+.chart-tooltip, .ai-chart-tooltip {
+  display: grid; gap: 7px; min-width: 210px; max-width: 320px;
+  padding: 13px 15px; border: 1.5px solid var(--v3-line); border-radius: 14px;
+  background: #fffdf7; color: var(--v3-ink);
+  box-shadow: 0 16px 40px rgb(22 40 27 / 22%);
+  font-size: 13.5px; line-height: 1.4;
+}
+.chart-tooltip-title, .ai-chart-tooltip > strong {
+  padding-bottom: 7px; border-bottom: 1px solid var(--v3-line-soft);
+  font-size: 13.5px; font-weight: 850; color: var(--v3-pine); text-transform: capitalize;
+}
+.chart-tooltip-row, .ai-chart-tooltip > span {
+  display: flex; align-items: center; gap: 8px; color: var(--v3-ink-2);
+}
+.chart-tooltip-dot {
+  width: 11px; height: 11px; border-radius: 50%; flex: none;
+  box-shadow: inset 0 0 0 1.5px rgb(22 40 27 / 18%);
+}
+.chart-tooltip-name { flex: 1; min-width: 0; }
+.chart-tooltip-row b, .ai-chart-tooltip b {
+  margin-left: auto; color: var(--v3-ink); font-weight: 850;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+/* Cualquier tooltip por defecto de Recharts que quede: mismo criterio */
+.recharts-default-tooltip {
+  border: 1.5px solid var(--v3-line) !important; border-radius: 14px !important;
+  background: #fffdf7 !important; color: var(--v3-ink) !important;
+  box-shadow: 0 16px 40px rgb(22 40 27 / 22%) !important;
+  font-size: 13.5px !important; padding: 12px 14px !important;
+}
+.recharts-tooltip-label { color: var(--v3-pine) !important; font-weight: 850; }
+.recharts-tooltip-item { color: var(--v3-ink-2) !important; }
+
+/* --- Alertas IA: contraíbles de verdad, resumen de una línea --- */
+.ai-insights-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  width: 100%; min-height: 58px; padding: 12px 18px; text-align: left;
+  border: 1.5px solid var(--v3-line); border-radius: 16px;
+  background: var(--v3-card-2); color: var(--v3-pine);
+}
+.ai-insights-toggle:hover { border-color: var(--v3-green); background: var(--v3-green-soft); }
+.ai-insights-toggle-copy { display: grid; gap: 2px; min-width: 0; }
+.ai-insights-toggle-copy strong { font-size: 15px; font-weight: 850; color: var(--v3-pine); }
+.ai-insights-toggle-copy small {
+  font-size: 13px; color: var(--v3-muted); line-height: 1.4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ai-insights-toggle > svg { flex: none; color: var(--v3-green); transition: transform .18s; }
+.ai-insights-toggle[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.ai-result-grid[hidden] { display: none !important; }
+.ai-result-grid { margin: 4px 0 0; align-items: start; }
+.ai-alert-list { display: grid; gap: 10px; margin: 0; }
+.ai-alert-list .section-kicker { margin-bottom: 2px; }
+.alert-card {
+  display: flex; align-items: flex-start; gap: 12px; margin: 0;
+  padding: 14px 16px; border-radius: 15px; border: 1.5px solid var(--v3-line-soft);
+  background: #fff; color: var(--v3-ink);
+}
+.alert-card.alert-high { background: #fdf3e3; border-color: #e8cf9e; }
+.alert-card.alert-info { background: var(--v3-green-soft); border-color: var(--v3-line); }
+.alert-card-icon {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none;
+  border-radius: 11px; background: #fff; color: var(--v3-amber);
+}
+.alert-info .alert-card-icon { color: var(--v3-green); }
+.alert-card-copy { display: grid; gap: 3px; min-width: 0; }
+.alert-priority {
+  font-size: 11.5px; font-weight: 850; letter-spacing: .12em;
+  text-transform: uppercase; color: #8a5a00;
+}
+.alert-info .alert-priority { color: var(--v3-green); }
+.alert-card-copy p { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--v3-ink); }
+.ai-no-alerts { margin: 0; font-size: 14.5px; color: var(--v3-muted); }
+.ai-recommendation { display: grid; gap: 6px; align-content: start; }
+.ai-recommendation > strong { font-size: 17px; line-height: 1.4; color: var(--v3-pine); }
+.ai-recommendation > p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--v3-ink-2); }
+.ai-recommendation > small { font-size: 12.5px; line-height: 1.45; color: var(--v3-muted); }
+
+/* --- Estadísticas: cada métrica con su color de serie --- */
+.stats-workspace .interactive-metric .metric-card-toggle {
+  border-left: 6px solid var(--metric-color, var(--v3-line));
+}
+.stats-workspace .interactive-metric .metric-card-toggle > svg { color: var(--metric-color, var(--v3-green)); }
+.stats-workspace .interactive-metric.metric-primary .metric-card-toggle {
+  border-color: var(--metric-color); border-left-color: var(--metric-color);
+  box-shadow: inset 0 0 0 1.5px var(--metric-color), 0 10px 24px rgb(22 40 27 / 12%);
+  background: var(--v3-card-2);
+}
+.stats-workspace .interactive-metric.metric-comparison .metric-card-toggle {
+  border-color: var(--metric-color); border-left-color: var(--metric-color);
+  border-style: dashed; background: #fff;
+}
+.stats-workspace .metric-compare-toggle.active {
+  background: var(--metric-color, var(--v3-pine));
+  border-color: var(--metric-color, var(--v3-pine)); color: #fff;
+}
+.chart-variable-legend { font-size: 13.5px; color: var(--v3-ink-2); }
+.chart-variable-legend i { width: 26px; height: 6px; border-radius: 3px; }
+.reference-legend { font-size: 13.5px; }
+
+/* --- Resumen: escala tipográfica igualada --- */
+.history-note, .reference-source-note, .curve-footnote {
+  font-size: 14px; line-height: 1.55; color: var(--v3-muted);
+}
+.history-heading p, .ai-header p { font-size: 14.5px; line-height: 1.55; }
+.history-period, .history-date-range { font-size: 13.5px; }
+.history-period select { font-size: 14px; min-height: 44px; }
+.advice-summary p, .field-advice p { font-size: 14.5px; line-height: 1.55; }
+.mini-weather, .weather-source { font-size: 13.5px; }
+.pore-conductivity-note { font-size: 13.5px; line-height: 1.5; }
+.summary-tab { font-size: 14px; }
+@media (max-width: 900px) {
+  .ai-insights-toggle-copy small { white-space: normal; }
+  .chart-tooltip, .ai-chart-tooltip { min-width: 180px; font-size: 13px; }
+}

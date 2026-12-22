@@ -9,13 +9,15 @@ type FarmParcelSelectorProps = {
   probes: HydroBallProbe[]
   selectedProbeId: string
   onSelect: (probeId: string) => void
+  variant?: 'topbar' | 'sidebar'
 }
 
 function searchKey(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es')
 }
 
-export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmParcelSelectorProps) {
+export function FarmParcelSelector({ probes, selectedProbeId, onSelect, variant = 'topbar' }: FarmParcelSelectorProps) {
+  const popoverId = `farm-parcel-popover-${variant}`
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const rootRef = useRef<HTMLDivElement>(null)
@@ -90,36 +92,54 @@ export function FarmParcelSelector({ probes, selectedProbeId, onSelect }: FarmPa
     : 'No hay parcelas disponibles'
 
   return (
-    <div className="farm-parcel-control" ref={rootRef}>
+    <div className={`farm-parcel-control farm-parcel-control-${variant}`} ref={rootRef}>
       <button
         ref={triggerRef}
         type="button"
-        className="farm-parcel-trigger"
+        className={`farm-parcel-trigger${variant === 'sidebar' ? ' farm-parcel-trigger-sidebar' : ''}`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-controls={open ? 'farm-parcel-popover' : undefined}
+        aria-controls={open ? popoverId : undefined}
         aria-label={`Cambiar finca o parcela activa. ${selectedLabel}`}
         title={selectedLabel}
         onClick={() => setOpen((isOpen) => !isOpen)}
       >
-        <span className="farm-parcel-trigger-icon"><MapPin size={18} aria-hidden="true" /></span>
-        <span className="farm-parcel-trigger-copy">
-          <small>FINCA ACTIVA · TOCA PARA CAMBIAR</small>
-          {selectedProbe ? (
-            <span className="farm-parcel-breadcrumb" title={selectedLabel}>
-              <strong>{selectedProbe.farm || 'Sin finca'}</strong>
-              <i aria-hidden="true">›</i>
-              <span>{selectedProbe.plot || probeCropLabel(selectedProbe) || 'Sin parcela'}</span>
-              <i aria-hidden="true">›</i>
-              <span className="farm-parcel-breadcrumb-probe">{selectedProbe.name}</span>
+        {variant === 'sidebar' ? (
+          <>
+            <span className="farm-card-head">
+              <span className="farm-card-label"><MapPin size={14} aria-hidden="true" /> FINCA ACTIVA</span>
+              <span className="farm-card-change">Cambiar <ChevronDown className="farm-parcel-trigger-chevron" size={14} aria-hidden="true" /></span>
             </span>
-          ) : <strong>No hay sondas HydroBall</strong>}
-        </span>
-        <ChevronDown className="farm-parcel-trigger-chevron" size={16} aria-hidden="true" />
+            {selectedProbe ? (
+              <>
+                <strong className="farm-card-name">{selectedProbe.farm || 'Sin finca'}</strong>
+                <span className="farm-card-detail">{joinLabelParts([selectedProbe.plot, probeCropLabel(selectedProbe) !== selectedProbe.plot ? probeCropLabel(selectedProbe) : '']) || 'Sin parcela'}</span>
+                <span className="farm-card-probe">Sonda {selectedProbe.name}</span>
+              </>
+            ) : <strong className="farm-card-name">No hay sondas HydroBall</strong>}
+          </>
+        ) : (
+          <>
+            <span className="farm-parcel-trigger-icon"><MapPin size={18} aria-hidden="true" /></span>
+            <span className="farm-parcel-trigger-copy">
+              <small>FINCA ACTIVA · TOCA PARA CAMBIAR</small>
+              {selectedProbe ? (
+                <span className="farm-parcel-breadcrumb" title={selectedLabel}>
+                  <strong>{selectedProbe.farm || 'Sin finca'}</strong>
+                  <i aria-hidden="true">›</i>
+                  <span>{selectedProbe.plot || probeCropLabel(selectedProbe) || 'Sin parcela'}</span>
+                  <i aria-hidden="true">›</i>
+                  <span className="farm-parcel-breadcrumb-probe">{selectedProbe.name}</span>
+                </span>
+              ) : <strong>No hay sondas HydroBall</strong>}
+            </span>
+            <ChevronDown className="farm-parcel-trigger-chevron" size={16} aria-hidden="true" />
+          </>
+        )}
       </button>
 
       {open && (
-        <div className="farm-parcel-popover" id="farm-parcel-popover" role="dialog" aria-label="Seleccionar finca y parcela">
+        <div className="farm-parcel-popover" id={popoverId} role="dialog" aria-label="Seleccionar finca y parcela">
           <div className="farm-parcel-popover-heading">
             <div>
               <strong>Finca › parcela › sonda</strong>

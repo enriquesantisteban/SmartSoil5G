@@ -11,6 +11,7 @@ import { formatCompactDisplayDate, formatDisplayDate } from '@/lib/date-format'
 import { useNarrowViewport } from '@/lib/use-narrow-viewport'
 import { AgronomicChat } from '@/components/agronomic-chat'
 import { FarmParcelSelector } from '@/components/farm-parcel-selector'
+import { ChartTooltip } from '@/components/chart-tooltip'
 import { ProbeStatus } from '@/components/probe-status'
 import { AdminSessionControls } from '@/components/admin-session-controls'
 import { joinLabelParts, probeCropLabel } from '@/lib/display-labels'
@@ -260,15 +261,15 @@ export function SmartSoilDashboard({ initialProbeId, probes, account, isAdmin = 
   ]
   const adviceSummary = soilIsDry ? 'La sonda sugiere estrés hídrico: confirma la lectura y prioriza una decisión de riego.' : forecastRain !== null && forecastRain >= 4 ? 'Hay lluvia prevista; contrasta la precipitación con la humedad real antes de regar.' : 'Decide el riego con las últimas lecturas de humedad y la demanda prevista.'
   const metricOptions: Array<{ key: DenodlMeasurementKey; label: string; unit: string; color: string; Icon: typeof Droplets }> = [
-    { key: 'humedad_volumetrica', label: 'Humedad volumétrica', unit: '% VWC', color: '#1e7a4c', Icon: Droplets },
-    { key: 'tension_hidrica', label: 'Tensión hídrica', unit: 'kPa', color: '#2f6f6a', Icon: Activity },
-    { key: 'temperatura_suelo', label: 'Temperatura de suelo', unit: '°C', color: '#1e4d2b', Icon: Thermometer },
-    { key: 'conductividad_aparente', label: 'Conductividad aparente', unit: 'dS/m', color: '#57996d', Icon: Zap },
-    { key: 'conductividad_poro', label: 'Conductividad de poro', unit: 'dS/m', color: '#0f766e', Icon: Droplets },
+    { key: 'humedad_volumetrica', label: 'Humedad volumétrica', unit: '% VWC', color: '#2f6f6a', Icon: Droplets },
+    { key: 'tension_hidrica', label: 'Tensión hídrica', unit: 'kPa', color: '#8a5a33', Icon: Activity },
+    { key: 'temperatura_suelo', label: 'Temperatura de suelo', unit: '°C', color: '#b3542e', Icon: Thermometer },
+    { key: 'conductividad_aparente', label: 'Conductividad aparente', unit: 'dS/m', color: '#6b7c4f', Icon: Zap },
+    { key: 'conductividad_poro', label: 'Conductividad de poro', unit: 'dS/m', color: '#1e7a4c', Icon: Droplets },
   ]
   const selectedMetric = metricOptions.find((metric) => metric.key === activeMetric) ?? metricOptions[0]
   const secondaryOption = compareEnabled ? metricOptions.find((metric) => metric.key === compareMetric && metric.key !== activeMetric) : undefined
-  const secondaryMetric = secondaryOption ? { ...secondaryOption, color: '#1e4d2b' } : undefined
+  const secondaryMetric = secondaryOption
   const secondaryScale = secondaryMetric ? metricScales[secondaryMetric.key] : undefined
   const historyData = useMemo(() => {
     const result = new Map<number, { timestamp: number; label: string; primary?: number; secondary?: number }>()
@@ -371,7 +372,7 @@ export function SmartSoilDashboard({ initialProbeId, probes, account, isAdmin = 
 
   return <main className="app-shell">
     <aside className="sidebar">
-      <a className="brand" href="#inicio" aria-label="SmartSoil inicio"><img className="brand-logo" src="/logo-dark.png" alt="SmartSoil 5G"/></a>
+      <a className="brand" href="#inicio" aria-label="SmartSoil inicio"><img className="brand-logo" src="/logo-dark.png" alt="SmartSoil 5G"/></a><FarmParcelSelector variant="sidebar" probes={probeOptions} selectedProbeId={selectedProbeId} onSelect={setSelectedProbeId} />
       <div className="side-section-label">MONITORIZACIÓN</div>
       <nav className="side-nav" aria-label="Navegación principal">
         <a className={`nav-item ${activeView === 'resumen' ? 'nav-active' : ''}`} href="#inicio" onClick={(event) => { event.preventDefault(); navigateToView('resumen') }}><span className="nav-icon"><Activity size={17} /></span>Resumen de finca{activeView === 'resumen' && <span className="active-dot" />}</a>
@@ -413,11 +414,11 @@ export function SmartSoilDashboard({ initialProbeId, probes, account, isAdmin = 
           
           <aside className="panel history-panel"><div className="history-heading"><div><div className="section-kicker">ESTADÍSTICAS DE PARCELA</div><h2>{selectedMetric.label}</h2><p>Última lectura: {metricLastTimestamp ? formatDisplayDate(metricLastTimestamp, { includeTime: true }) : 'sin dato reciente'} · {selectedProbe.plot}</p></div><span className="metric-unit-pill">{selectedMetric.unit}</span></div>
             <div className="interactive-metrics">
-              {metricOptions.map(({ key, label, unit, Icon }) => {
+              {metricOptions.map(({ key, label, unit, color, Icon }) => {
                 const primary = activeMetric === key
                 const comparison = Boolean(secondaryMetric && secondaryMetric.key === key)
                 const cardClass = primary ? 'metric-primary' : comparison ? 'metric-comparison' : ''
-                return <div key={key} className={`interactive-metric ${cardClass}`}>
+                return <div key={key} className={`interactive-metric ${cardClass}`} style={{ '--metric-color': color } as React.CSSProperties}>
                   <button
                     type="button"
                     className="metric-card-toggle"
@@ -451,7 +452,7 @@ export function SmartSoilDashboard({ initialProbeId, probes, account, isAdmin = 
                   <XAxis type="number" dataKey="timestamp" domain={['dataMin','dataMax']} tickFormatter={historyTick} tick={{fill:'#6b7c4f',fontSize:isNarrowViewport ? 8 : 9}} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={isNarrowViewport ? 24 : 30} tickMargin={6} padding={isNarrowViewport ? { left: 10, right: 12 } : undefined} allowDataOverflow={false} label={{ value: 'Fecha', position: 'insideBottom', offset: -12, fill: '#6b7c4f', fontSize: 10}}/>
                   <YAxis yAxisId="primary" domain={primaryScale.domain} ticks={primaryScale.ticks} tick={{fill:'#6b7c4f',fontSize:9}} axisLine={false} tickLine={false} width={50} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${selectedMetric.label} (${selectedMetric.unit})`, angle: -90, position: 'insideLeft', fill: selectedMetric.color, fontSize: 10}}/>
                   {secondaryMetric && <YAxis yAxisId="secondary" orientation="right" domain={secondaryScale?.domain ?? [0, 1]} ticks={secondaryScale?.ticks} tick={{fill:secondaryMetric.color,fontSize:9}} axisLine={false} tickLine={false} width={60} tickFormatter={(value) => Number(value).toFixed(1)} label={{ value: `${secondaryMetric.label} (${secondaryMetric.unit})`, angle: 90, position: 'insideRight', fill: secondaryMetric.color, fontSize: 10}}/>}
-                  <Tooltip labelFormatter={(value) => formatDisplayDate(Number(value), { includeTime: true })} formatter={(value, name) => { const metric = String(name) === selectedMetric.label ? selectedMetric : secondaryMetric; return [`${Number(value).toFixed(2)} ${metric?.unit ?? ''}`, name] }}/>
+                  <Tooltip content={<ChartTooltip labelFormatter={(value) => formatDisplayDate(Number(value), { includeTime: true })} valueFormatter={(entry) => { const metric = String(entry.name) === selectedMetric.label ? selectedMetric : secondaryMetric; return `${Number(entry.value).toFixed(2)} ${metric?.unit ?? ''}` }} />} cursor={{ stroke: '#8a5a33', strokeDasharray: '4 4' }}/>
                   <ReferenceArea yAxisId="primary" y1={metricReference.min} y2={metricReference.max} fill="#62a77b" fillOpacity={0.10} strokeOpacity={0} ifOverflow="hidden"/>
                   <Area yAxisId="primary" type="monotone" dataKey="primary" name={selectedMetric.label} stroke={selectedMetric.color} strokeWidth={2.7} fill="url(#historyPrimaryFill)" dot={false} activeDot={{r:4}} connectNulls/>
                   <Line yAxisId="secondary" type="monotone" dataKey="secondary" name={secondaryMetric?.label ?? ''} stroke={secondaryMetric?.color ?? 'transparent'} strokeWidth={2.3} dot={false} activeDot={{r:4}} connectNulls/>
