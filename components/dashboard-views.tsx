@@ -494,7 +494,7 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
           >
             <time>{index === 0 ? 'Ahora' : formatHour(hour.time).slice(0, 2)}</time>
             <HourlyWeatherIcon hour={hour} size={18}/>
-            <strong>{hour.temperature == null ? '—' : `${hour.temperature.toFixed(0)}°`}</strong>
+            <strong>{hour.temperature == null ? '—' : `${hour.temperature.toFixed(0)}°`}</strong>{(hour.rainProbability ?? 0) >= 10 && <em className="apple-hour-rain">{Math.round(hour.rainProbability!)}%</em>}
           </button>
         })}
       </div>
@@ -598,6 +598,15 @@ export function WeatherView({ forecast, loading, validating, error, manualRefres
           <span><strong>Para el riego:</strong> {dayImplication}</span>
         </p>
 
+        {scrubbedHour && <div className="hour-detail-light" role="status">
+          <div className="hour-detail-head"><HourlyWeatherIcon hour={scrubbedHour} size={30}/><div><strong>{formatHour(scrubbedHour.time)} · {weatherCondition(scrubbedHour.code).label}</strong><span>{fullDate(scrubbedHour.time.slice(0, 10))}</span></div><strong className="hour-detail-temp">{scrubbedHour.temperature == null ? '—' : `${Math.round(scrubbedHour.temperature)}°`}</strong></div>
+          <div className="hour-detail-grid">
+            <span><small>Sensación</small><strong>{scrubbedHour.apparentTemperature == null ? 'Sin datos' : `${Math.round(scrubbedHour.apparentTemperature)}°`}</strong></span>
+            <span><small>Lluvia</small><strong>{scrubbedHour.rain == null ? 'Sin datos' : `${scrubbedHour.rain.toFixed(1)} mm`}{scrubbedHour.rainProbability != null ? ` · ${Math.round(scrubbedHour.rainProbability)}%` : ''}</strong></span>
+            <span><small>Viento</small><strong>{scrubbedHour.wind == null ? 'Sin datos' : `${Math.round(scrubbedHour.wind)} km/h`}</strong></span>
+            <span><small>Humedad del aire</small><strong>{scrubbedHour.humidity == null ? 'Sin datos' : `${Math.round(scrubbedHour.humidity)}%`}</strong></span>
+          </div>
+        </div>}
         <DayTemperatureChart
           hours={hours}
           selectedIndex={scrubIndex !== null ? Math.round(scrubIndex) : null}
@@ -1310,6 +1319,7 @@ export function SensorsView({ probes, snapshots, loading, error, selectedProbeId
         return <article className={`view-card sensor-card ${probe.id === selectedProbeId ? 'sensor-card-selected' : ''} ${hasReadings ? '' : 'sensor-card-offline'}`} key={probe.id}>
           <ProbeStatus compact latestTimestamp={latest} hasReadings={hasReadings} syncing={syncing} />
           <div className="sensor-identity"><small>{joinLabelParts([probe.farm, probe.plot])}</small><h3>{probe.name}</h3><p>{joinLabelParts([probeCropLabel(probe), 'Sonda HydroBall'])}</p></div>
+          {hasReadings && (() => { const m = valueOf(snapshot, 'humedad_volumetrica'); const zoneMin = snapshot?.soilProfile?.refillPoint ?? 23; const zoneMax = snapshot?.soilProfile?.fieldCapacity ?? 31; const pct = (v: number) => `${Math.min(100, Math.max(0, v / 50 * 100))}%`; return <div className="sensor-moisture"><div className="sensor-moisture-head"><span>Humedad</span><strong>{m === undefined ? '—' : `${m.toFixed(1)}%`}</strong><em>Zona objetivo {zoneMin}–{zoneMax}%</em></div><div className="sensor-moisture-track"><i className="sensor-moisture-zone" style={{ left: pct(zoneMin), width: `calc(${pct(zoneMax)} - ${pct(zoneMin)})` }}/>{m !== undefined && <b style={{ left: pct(m) }}/>}</div></div> })()}
           <div className="sensor-readings">{hasReadings ? measurements.map(({ key, label, unit }) => {
             const value = snapshot?.series[key]?.at(-1)?.value
             return <div key={key}><span>{label}</span><strong>{value === undefined ? '—' : value.toFixed(key.includes('conductividad') ? 2 : 1)} {value !== undefined && <small>{unit}</small>}</strong></div>
@@ -1329,6 +1339,7 @@ export function ReportsView({ probes, snapshots, selectedProbe, recommendations,
   forecastAlerts?: string[]
 }) {
   const [scope, setScope] = useState<'probe' | 'farm'>('probe')
+  const [reportVariable, setReportVariable] = useState<'moisture' | 'tension' | 'temperature'>('moisture')
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
   const reportSnapshots = scope === 'farm' ? snapshots.filter((item) => item.probe.farm === selectedProbe.farm) : snapshots.filter((item) => item.probe.id === selectedProbe.id)
@@ -1467,12 +1478,15 @@ export function ReportsView({ probes, snapshots, selectedProbe, recommendations,
     {exportError && <p className="report-export-error" role="alert">{exportError}</p>}
     <div className="report-identity view-card"><strong>{scope === 'farm' ? selectedProbe.farm : displayParcel(selectedProbe)}</strong><span>{scope === 'farm' ? `${visibleProbes.length} parcelas incluidas` : joinLabelParts([selectedProbe.farm, probeCropLabel(selectedProbe)])}</span><small>Cultivo: {scope === 'farm' ? 'Varios cultivos' : probeCropLabel(selectedProbe) || 'Sin especificar'} · Generado: {formatDisplayDate(reportGeneratedAt, { includeTime: true, includeSeconds: true })}</small></div>
     <div className="report-metrics"><ReportMetric title="Humedad volumétrica" unit="% VWC" scale={60} values={moisture}/><ReportMetric title="Temperatura del suelo" unit="°C" scale={50} values={temperature}/><ReportMetric title="Tensión hídrica" unit="kPa" scale={200} values={tension}/><ReportMetric title="Conductividad aparente" unit="dS/m" scale={6} values={apparentConductivity}/><ReportMetric title="Conductividad de poro" unit="dS/m" scale={20} values={poreConductivity}/><article className="view-card report-metric"><small>Parcelas con datos</small><strong>{reportSnapshots.filter(({ snapshot }) => snapshot.source === 'denodl').length}/{visibleProbes.length}</strong><span>lecturas DENODL</span><div className="report-meter"><i style={{ width: `${visibleProbes.length ? (reportSnapshots.filter(({ snapshot }) => snapshot.source === 'denodl').length / visibleProbes.length) * 100 : 0}%` }}/></div></article></div>
-    <section className="report-chart-section"><div className="section-kicker">EVOLUCIÓN DE VARIABLES</div><div className="report-charts">
+    <section className="report-chart-section"><div className="section-kicker">EVOLUCIÓN DE VARIABLES</div>
+    <div className="report-variable-tabs" role="tablist" aria-label="Variable de la gráfica">
+      {([['moisture','Humedad volumétrica'],['tension','Tensión hídrica'],['temperature','Temperatura del suelo']] as const).map(([key,label]) => <button key={key} type="button" role="tab" aria-selected={reportVariable === key} className={reportVariable === key ? 'active' : ''} onClick={() => setReportVariable(key)}>{label}</button>)}
+    </div><div className="report-charts">
       {([
         { key: 'moisture' as const, title: 'Humedad volumétrica', unit: '% VWC', color: '#2f6f6a' },
         { key: 'tension' as const, title: 'Tensión hídrica', unit: 'kPa', color: '#7dd4c2' },
         { key: 'temperature' as const, title: 'Temperatura del suelo', unit: '°C', color: '#aed6ce' },
-      ]).map(({ key, title, unit }) => {
+      ]).filter(({ key }) => key === reportVariable).map(({ key, title, unit }) => {
         const chartSeries = reportChartSeries.filter((series) => historyChartData.some((row) => row[`${key}_${series.index}`] !== null && row[`${key}_${series.index}`] !== undefined))
         return <article className="view-card report-chart-card" key={key}><h3>{title}</h3>{chartSeries.length ? <div className="report-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={historyChartData} margin={{ top: 10, right: 12, left: 0, bottom: 18 }}><CartesianGrid vertical={false} stroke="#d6ece8" strokeDasharray="3 5"/><XAxis dataKey="timestamp" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(value) => formatCompactDisplayDate(Number(value))} tick={{ fill: '#51604f', fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={24}/><YAxis unit={unit === '% VWC' ? '%' : ''} width={48} tick={{ fill: '#51604f', fontSize: 10 }} axisLine={false} tickLine={false}/><Tooltip content={<ChartTooltip labelFormatter={(value) => formatDisplayDate(Number(value), { includeTime: true })} valueFormatter={(entry) => `${Number(entry.value).toFixed(2)} ${unit}`} />} cursor={{ stroke: '#8a5a33', strokeDasharray: '4 4' }}/>{scope === 'farm' && chartSeries.length > 1 && <Legend/>}{chartSeries.map((series) => <Line key={`${key}-${series.index}`} dataKey={`${key}_${series.index}`} name={series.label} type="monotone" stroke={series.color} strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} connectNulls/>)}</LineChart></ResponsiveContainer></div> : <div className="empty-state report-chart-empty">Sin lecturas de {title.toLowerCase()} en el periodo.</div>}</article>
       })}
@@ -1481,7 +1495,7 @@ export function ReportsView({ probes, snapshots, selectedProbe, recommendations,
       <article className="view-card report-section"><div className="section-kicker">ALERTAS ACTIVAS</div>{alerts.length ? <ul>{alerts.map((alert) => <li key={alert}>{alert}</li>)}</ul> : <p>{hasReportReadings ? 'No se detectan alertas con las últimas lecturas disponibles.' : 'Aún no hay lecturas para valorar alertas. Comprueba la conexión de las sondas y vuelve a generar el informe.'}</p>}</article>
       <article className="view-card report-section report-recommendations"><div className="section-kicker">RECOMENDACIÓN AGRONÓMICA</div>{recommendations.slice(0, 3).map((item) => <p key={item.title}><strong>{item.title}:</strong> {item.text}</p>)}</article>
     </div>
-    <article className="view-card table-card report-parcels-table"><div className="section-kicker">PARCELAS INCLUIDAS</div><p className="table-scroll-hint">Desliza la tabla lateralmente para ver todas las columnas.</p><div className="responsive-table" tabIndex={0} aria-label="Tabla de parcelas incluidas, desplazable lateralmente"><table><thead><tr><th>Finca</th><th>Parcela</th><th>Cultivo</th><th>Humedad actual</th><th>Temperatura suelo</th><th>Actualización</th><th>Estado</th></tr></thead><tbody>{parcelRows.map((parcel, index) => <tr key={`${parcel.farm}-${parcel.parcel}-${index}`}><td>{parcel.farm}</td><td>{parcel.parcel}</td><td>{parcel.crop || '—'}</td><td>{parcel.moisture?.toFixed(1) ?? '—'}%</td><td>{parcel.temperature?.toFixed(1) ?? '—'} °C</td><td>{parcel.updatedAt ? formatDisplayDate(parcel.updatedAt, { includeTime: true }) : 'No disponible'}</td><td>{parcel.state}</td></tr>)}</tbody></table></div></article>
+    <article className="view-card table-card report-parcels-table"><div className="section-kicker">PARCELAS INCLUIDAS</div><div className="responsive-table" tabIndex={0} aria-label="Tabla de parcelas incluidas"><table><thead><tr><th>Finca</th><th>Parcela</th><th>Cultivo</th><th>Humedad actual</th><th>Temperatura suelo</th><th>Actualización</th><th>Estado</th></tr></thead><tbody>{parcelRows.map((parcel, index) => <tr key={`${parcel.farm}-${parcel.parcel}-${index}`}><td data-label="Finca">{parcel.farm}</td><td data-label="Parcela">{parcel.parcel}</td><td data-label="Cultivo">{parcel.crop || '—'}</td><td data-label="Humedad actual">{parcel.moisture?.toFixed(1) ?? '—'}%</td><td data-label="Temperatura suelo">{parcel.temperature?.toFixed(1) ?? '—'} °C</td><td data-label="Actualización">{parcel.updatedAt ? formatDisplayDate(parcel.updatedAt, { includeTime: true }) : 'No disponible'}</td><td data-label="Estado">{parcel.state}</td></tr>)}</tbody></table></div></article>
   </section>
 }
 

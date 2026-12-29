@@ -1,9 +1,9 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Activity, AlertTriangle, Bell, Check, Cloud, CloudRain, Droplets, FileText, MapPin, Plus, Radio, Thermometer, Users, Wind, Zap, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Activity, AlertTriangle, Bell, Check, Cloud, CloudRain, Droplets, FileText, MapPin, Plus, Radio, Thermometer, Users, Wind, Zap, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
 import { createDenodlHydroBallSource, createOpenMeteoForecastSource, getCropMoistureThreshold, resolveProbeCoordinates, type DenodlMeasurementKey, type DenodlSoilMetadata, type HydroBallProbe } from '@/lib/smartsoil-data'
 import { AiForecastView, ParcelsView, ReportsView, SensorsView, WeatherView } from '@/components/dashboard-views'
 import { IrrigationPlanView } from '@/components/irrigation-view'
@@ -95,6 +95,15 @@ export function SmartSoilDashboard({ initialProbeId, probes, account, isAdmin = 
   const summaryTab = summaryTabSelection.probeId === selectedProbeId ? summaryTabSelection.tab : 'soil'
   const selectSummaryTab = (tab: typeof summaryTab) => setSummaryTabSelection({ probeId: selectedProbeId, tab })
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [dismissedNotifications, setDismissedNotifications] = useState<string[]>([])
+  useEffect(() => {
+    try { setDismissedNotifications(JSON.parse(localStorage.getItem('smartsoil-dismissed-notifications') ?? '[]')) } catch { /* sin descartes */ }
+  }, [])
+  const dismissNotifications = (ids: string[]) => setDismissedNotifications((current) => {
+    const next = [...new Set([...current, ...ids])]
+    try { localStorage.setItem('smartsoil-dismissed-notifications', JSON.stringify(next)) } catch { /* almacenamiento no disponible */ }
+    return next
+  })
   const [activeMetric, setActiveMetric] = useState<DenodlMeasurementKey>('humedad_volumetrica')
   const [compareMetric, setCompareMetric] = useState<DenodlMeasurementKey>('tension_hidrica')
   const [compareEnabled, setCompareEnabled] = useState(false)
@@ -233,6 +242,9 @@ export function SmartSoilDashboard({ initialProbeId, probes, account, isAdmin = 
       tone: /déficit|estrés|riesgo/i.test(alert) ? 'warning' as const : 'info' as const,
     })),
   ]
+  const visibleNotifications = notificationItems
+    .map((item) => ({ ...item, id: `${selectedProbeId}:${item.title}:${item.detail}` }))
+    .filter((item) => !dismissedNotifications.includes(item.id))
   const cropThresholds = {
     saturation: soilSnapshot?.soilProfile?.saturation ?? 46,
     fieldCapacity: soilSnapshot?.soilProfile?.fieldCapacity ?? (isCherry ? 29 : 31),
@@ -374,7 +386,7 @@ export function SmartSoilDashboard({ initialProbeId, probes, account, isAdmin = 
       <div className="sidebar-bottom"><div className="connection-card"><span className="connection-pulse"><Radio size={14} /></span><div><strong>Sondas configuradas</strong><small>{probeOptions.length} dispositivos · {hydroBallData?.source === 'denodl' ? 'lecturas recibidas' : 'sin lectura real'}</small></div><i className={hydroBallData?.source === 'denodl' ? 'connection-online' : 'connection-offline'} /></div><AdminSessionControls name={account.name} email={account.email} />{isAdmin && <a className="admin-users-link" href="/admin/usuarios"><Users size={15} aria-hidden="true" />Administrar usuarios</a>}</div>
     </aside>
     <div className="main-area">
-      <header className="topbar"><img className="mobile-brand-mark" src="/logo-mark.png" alt="SmartSoil 5G" /><FarmParcelSelector probes={probeOptions} selectedProbeId={selectedProbeId} onSelect={setSelectedProbeId} /><div className="topbar-actions"><div className="live-indicator" role="status" aria-label={`Estado de la sonda: ${hydroBallStatus}`} title={hydroBallStatus}><i aria-hidden="true" className={hydroBallData?.source === 'denodl' ? 'status-online' : 'status-offline'} />{hydroBallStatus}</div><span className="range-pill">Últimas 24 h</span><div className="notification-wrap"><button className="notification-button" aria-label={notificationsOpen ? 'Cerrar centro de alertas' : 'Abrir centro de alertas'} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell size={18} />{notificationItems.length > 0 && <span />}</button>{notificationsOpen && <section className="notification-panel" aria-label="Centro de notificaciones"><div className="notification-heading"><strong>Centro de alertas</strong><small>{notificationItems.length ? `${notificationItems.length} avisos activos` : 'Estado actual'}</small></div>{notificationItems.length ? notificationItems.map((item, index) => <article className={`notification-item notification-${item.tone}`} key={`${item.title}-${index}`}>{item.tone === 'warning' ? <AlertTriangle size={15}/> : <Activity size={15}/>}<div><strong>{item.title}</strong><p>{item.detail}</p></div></article>) : <p className="notification-empty">No hay alertas con las lecturas actuales de esta parcela.</p>}</section>}</div><div className="top-avatar" aria-label="Perfil de usuario">ES</div>{isAdmin && <a className="admin-users-mobile" href="/admin/usuarios" aria-label="Administrar usuarios" title="Administrar usuarios"><Users size={19} aria-hidden="true" /></a>}<div className="mobile-session"><AdminSessionControls name={account.name} email={account.email} /></div></div></header>
+      <header className="topbar"><img className="mobile-brand-mark" src="/logo-mark.png" alt="SmartSoil 5G" /><FarmParcelSelector probes={probeOptions} selectedProbeId={selectedProbeId} onSelect={setSelectedProbeId} /><div className="topbar-actions"><div className="live-indicator" role="status" aria-label={`Estado de la sonda: ${hydroBallStatus}`} title={hydroBallStatus}><i aria-hidden="true" className={hydroBallData?.source === 'denodl' ? 'status-online' : 'status-offline'} />{hydroBallStatus}</div><span className="range-pill">Últimas 24 h</span><div className="notification-wrap"><button className="notification-button" aria-label={notificationsOpen ? 'Cerrar centro de alertas' : 'Abrir centro de alertas'} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell size={18} />{visibleNotifications.length > 0 && <span className="notification-count">{visibleNotifications.length}</span>}</button>{notificationsOpen && <section className="notification-panel" aria-label="Centro de notificaciones"><div className="notification-heading"><strong>Centro de alertas</strong><small>{visibleNotifications.length ? `${visibleNotifications.length} avisos activos` : 'Estado actual'}</small>{visibleNotifications.length > 0 && <button type="button" className="notification-clear-all" onClick={() => dismissNotifications(visibleNotifications.map((item) => item.id))}><Trash2 size={14}/> Borrar todas</button>}</div>{visibleNotifications.length ? visibleNotifications.map((item) => <article className={`notification-item notification-${item.tone}`} key={item.id}>{item.tone === 'warning' ? <AlertTriangle size={15}/> : <Activity size={15}/>}<div><strong>{item.title}</strong><p>{item.detail}</p></div><button type="button" className="notification-delete" aria-label={`Borrar notificación: ${item.title}`} title="Borrar notificación" onClick={() => dismissNotifications([item.id])}><Trash2 size={16}/></button></article>) : <p className="notification-empty">No hay alertas. Las que borres no volverán a aparecer.</p>}</section>}</div><div className="top-avatar" aria-label="Perfil de usuario">ES</div>{isAdmin && <a className="admin-users-mobile" href="/admin/usuarios" aria-label="Administrar usuarios" title="Administrar usuarios"><Users size={19} aria-hidden="true" /></a>}<div className="mobile-session"><AdminSessionControls name={account.name} email={account.email} /></div></div></header>
       <div className="content-wrap">
         <section className="page-heading" id="inicio"><div><div className="eyebrow"><span>SMARTSOIL 5G</span><i /> PANEL DE CONTROL</div><h1>{({ resumen: 'Resumen de finca', riego: 'Plan de riego', tiempo: 'Tiempo y previsión', parcelas: 'Mis parcelas', sensores: 'Monitorización de sensores', informes: 'Informes' })[activeView]}</h1><p>{({ resumen: 'Estado del suelo y prioridad de riego de la parcela activa.', riego: 'Si regar hoy, cuánto y cuánto tiempo, con los datos de la sonda.', tiempo: 'Consulta las condiciones y ventanas operativas para tu cultivo.', parcelas: 'Estado hídrico, cultivo y ubicación de las parcelas monitorizadas.', sensores: 'Conectividad y últimas lecturas de las sondas de la finca.', informes: 'Indicadores y recomendaciones listos para revisar y compartir.' })[activeView]}</p></div></section>
         

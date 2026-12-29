@@ -2273,3 +2273,103 @@ body {
   .day-apple-days > button { padding: 8px 4px; border-radius: 13px; }
   .day-apple-days small { font-size: 12px; }
 }
+
+/* ===== v17: notificaciones, cabecera móvil, estadísticas, Tiempo Apple, sensores, parcelas, informes ===== */
+.notification-count{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:#b3542e;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.notification-button{position:relative}
+.notification-heading{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.notification-clear-all{margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 10px;border:1px solid var(--v3-border,#c3cfba);border-radius:999px;background:#fff;color:#7c4a21;font-size:13px;font-weight:600;cursor:pointer}
+.notification-item{position:relative;padding-right:52px}
+.notification-delete{position:absolute;top:8px;right:8px;width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:#7c4a21;cursor:pointer}
+.notification-delete:hover,.notification-clear-all:hover{background:#f3e9dc}
+
+/* Estadísticas recogidas, gráfica protagonista */
+.stats-workspace .history-panel{padding:20px}
+.stats-workspace .interactive-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.stats-workspace .interactive-metric{min-width:0}
+.stats-workspace .history-chart{height:460px;min-height:460px}
+.stats-workspace .history-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+@media(max-width:900px){
+ .stats-workspace .history-panel{padding:14px}
+ .stats-workspace .interactive-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stats-workspace .history-chart{height:340px;min-height:340px}
+}
+
+/* Tiempo estilo Apple en la vista principal */
+.apple-current-card{background:linear-gradient(165deg,#3a7bd5,#2f5aa8 55%,#274b8f);color:#fff;border:0}
+.apple-current-card *{color:#fff}
+.apple-hour-strip{display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x proximity;padding:6px 2px 10px;scrollbar-width:none}
+.apple-hour-strip::-webkit-scrollbar{display:none}
+.apple-hour-strip>button{flex:0 0 58px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 2px;border:0;border-radius:14px;background:transparent;cursor:pointer;font:inherit}
+.apple-hour-strip>button:hover{background:#eef4fb}
+.apple-hour-rain{font-style:normal;color:#0e7fa8;font-size:12px;font-weight:700}
+.apple-daily-bar i{background:linear-gradient(90deg,#37b6ce,#7fb069,#e8c33c,#e07b2a)}
+/* Detalle de hora y gráfica en fondo claro legible */
+.hour-detail-light{background:#fff;border:1px solid #dde4d3;border-radius:16px;padding:14px 16px;margin:12px 0;color:#16281b}
+.hour-detail-head{display:flex;align-items:center;gap:12px}
+.hour-detail-head div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hour-detail-head span{color:#2e4634;font-size:14px}
+.hour-detail-temp{margin-left:auto;font-size:34px;line-height:1}
+.hour-detail-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.hour-detail-grid span{background:#f4f6f0;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:3px}
+.hour-detail-grid small{color:#2e4634;font-size:12.5px}
+.hour-detail-grid strong{font-size:16px}
+.day-apple-chart{background:linear-gradient(180deg,#ffffff,#f4f8f1)!important;color:#16281b!important;border:1px solid #dde4d3}
+.day-apple-chart *{color:#16281b}
+.day-apple-chart svg text{fill:#2e4634!important}
+@media(max-width:900px){.hour-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Sensores visuales */
+.sensor-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:14px}
+.sensor-card{display:flex;flex-direction:column;gap:12px}
+.sensor-moisture{background:#f4f6f0;border-radius:14px;padding:12px}
+.sensor-moisture-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.sensor-moisture-head strong{font-size:24px}
+.sensor-moisture-head em{margin-left:auto;font-style:normal;color:#2e4634;font-size:12.5px}
+.sensor-moisture-track{position:relative;height:12px;border-radius:999px;background:#e3e9da;margin-top:8px}
+.sensor-moisture-zone{position:absolute;top:0;bottom:0;border-radius:999px;background:rgb(127 176 105/.45);border:1px solid #6a9a52}
+.sensor-moisture-track b{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;background:#1e4d2b;border:3px solid #fff;transform:translate(-50%,-50%);box-shadow:0 1px 4px rgb(0 0 0/.25)}
+.sensor-readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:900px){.sensor-grid{grid-template-columns:1fr}}
+
+/* Parcelas: misma tipografía y cultivo visible */
+.selected-parcel-view,.selected-parcel-view *{font-family:inherit}
+.selected-parcel-view p,.selected-parcel-view span,.selected-parcel-view small{font-size:14px}
+.parcel-crop-banner strong{font-size:24px;line-height:1.15;color:#16281b}
+.parcel-crop-banner small{font-size:12.5px;letter-spacing:.06em;color:#2e4634}
+.selected-metric-grid strong{font-size:26px}
+
+/* Informes por variable y tabla recogida */
+.report-variable-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.report-variable-tabs button{min-height:44px;padding:10px 16px;border-radius:999px;border:1.5px solid #c3cfba;background:#fff;color:#1e4d2b;font:inherit;font-size:14.5px;font-weight:650;cursor:pointer}
+.report-variable-tabs button.active{background:#1e4d2b;color:#fff;border-color:#1e4d2b}
+.report-charts{display:block}
+.report-chart{height:380px}
+.report-parcels-table table{width:100%;border-collapse:collapse;font-size:14.5px}
+.report-parcels-table th,.report-parcels-table td{padding:11px 12px;text-align:left;border-bottom:1px solid #e3e9da}
+@media(max-width:900px){
+ .report-chart{height:300px}
+ .report-parcels-table thead{display:none}
+ .report-parcels-table table,.report-parcels-table tbody,.report-parcels-table tr,.report-parcels-table td{display:block;width:100%}
+ .report-parcels-table tr{background:#fbfcf8;border:1px solid #dde4d3;border-radius:14px;padding:8px 12px;margin-bottom:10px}
+ .report-parcels-table td{display:flex;justify-content:space-between;gap:14px;border:0;padding:7px 0}
+ .report-parcels-table td::before{content:attr(data-label);color:#2e4634;font-weight:650}
+}
+
+/* Cabecera móvil encuadrada */
+@media(max-width:900px){
+ .topbar{display:grid!important;grid-template-columns:auto 1fr auto;grid-template-areas:"brand actions actions" "selector selector selector";align-items:center;gap:8px 10px;padding:10px 12px;height:auto!important}
+ .mobile-brand-mark{grid-area:brand;width:44px;height:44px;object-fit:contain;border-radius:12px;background:#1e4d2b;padding:5px;box-sizing:border-box}
+ .topbar>.farm-selector,.topbar>.farm-parcel-selector,.topbar>[class*="selector"]{grid-area:selector;width:100%;min-width:0}
+ .topbar-actions{grid-area:actions;display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-left:auto}
+ .topbar-actions .range-pill,.topbar-actions .top-avatar{display:none!important}
+ .topbar-actions .live-indicator{font-size:0;width:12px;height:12px;padding:0;border:0;background:transparent}
+ .notification-button,.admin-users-mobile,.mobile-session button,.mobile-session a{width:44px!important;height:44px!important;min-width:44px;display:grid!important;place-items:center;border-radius:12px!important}
+ .notification-panel{position:fixed;left:12px;right:12px;top:118px;width:auto;max-height:70vh;overflow:auto;z-index:80}
+}
+@media(max-width:900px){
+ .topbar>.farm-parcel-control{grid-area:selector;width:100%;min-width:0}
+ .topbar .farm-parcel-trigger{width:100%;min-height:52px}
+ .mobile-session .avatar,.mobile-session .session-profile>div{display:none!important}
+ .mobile-session .session-profile{padding:0!important;background:transparent!important;border:0!important}
+}
