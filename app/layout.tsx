@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import './design-v8.css'
 import './design-v18.css'
+import './design-v19.css'
 
 export const metadata: Metadata = {
   title: 'SmartSoil 5G | Agricultura de precisión',
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'light',
-  themeColor: '#1e4d2b',
+  themeColor: '#f4f6f4',
 }
 
 export default function RootLayout({

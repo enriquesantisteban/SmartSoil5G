@@ -1,0 +1,318 @@
+/* ============================================================
+   SmartSoil 5G · v19 — limpieza visual tipo Viagro Picking
+   Capa final sobre v18: misma estructura e interacción,
+   superficie suave: fondo claro, tarjetas blancas de borde
+   fino sin sombras fuertes, verde solo como acento puntual,
+   jerarquía por peso y tamaño, mucho aire.
+   Referencia Picking: fondo #f4f6f4, borde #d9e2db, radio 14,
+   verde #0B753A/#085c2d, texto #1c2420, gris #5b6a61,
+   pastillas #e7efe9, etiquetas pastel, system-ui.
+   ============================================================ */
+:root{
+  --v3-bg:#f4f6f4; --v3-bg-2:#f4f6f4; --v3-card:#fff; --v3-card-2:#f4f6f4;
+  --v3-ink:#1c2420; --v3-ink-2:#3c4a41; --v3-muted:#5b6a61;
+  --v3-line:#c9d8cd; --v3-line-soft:#d9e2db;
+  --v3-pine:#085c2d; --v3-pine-2:#0b753a; --v3-green:#0b753a;
+  --v3-green-soft:#e7efe9; --v3-lime:#e7efe9;
+  --v3-terra:#8a6a4a; --v3-terra-soft:#f6efe6;
+  --v3-amber:#7a5200; --v3-amber-soft:#fff0c2;
+  --v3-red:#b3261e; --v3-red-soft:#fdecea;
+  --v3-blue:#3d7a74; --v3-blue-soft:#e6f0ee;
+  --v3-violet:#6b7c5f; --v3-violet-soft:#eef1e8;
+  --v3-radius:14px; --v3-radius-sm:10px;
+  --v3-shadow:none; --v3-shadow-lg:0 12px 34px rgb(8 92 45/.12);
+  --v18-bg:#f4f6f4; --v18-card:#fff; --v18-card-2:#f4f6f4;
+  --v18-ink:#1c2420; --v18-ink-2:#3c4a41; --v18-muted:#5b6a61;
+  --v18-pine:#085c2d; --v18-pine-2:#0b753a; --v18-leaf:#e7efe9;
+  --v18-line:#c9d8cd; --v18-line-soft:#d9e2db;
+  --v18-terra:#8a6a4a; --v18-terra-dark:#75552f; --v18-teal:#3d7a74;
+  --v18-r:14px; --v18-r-sm:12px; --v18-r-xs:10px;
+  --v18-shadow:none;
+  --v18-shadow-hover:0 6px 20px rgb(8 92 45/.12);
+  --v18-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+}
+body{background:#f4f6f4;color:#1c2420;font-family:var(--v18-font)}
+::selection{background:#e7efe9;color:#085c2d}
+:focus-visible{outline:2px solid #0b753a;outline-offset:2px}
+
+/* ---------- Tipografía: jerarquía por peso, no por color ---------- */
+.content-wrap{color:#1c2420}
+.content-wrap p,.content-wrap li,.content-wrap td{color:#3c4a41}
+.content-wrap small{color:#5b6a61}
+.content-wrap h1,.content-wrap h2,.content-wrap h3,
+.page-heading h1,.view-title h2,.panel-heading h2,.panel-heading h3,
+.user-admin h1{color:#1c2420}
+.section-kicker,.eyebrow{color:#5b6a61}
+.eyebrow i{background:#c9d8cd}
+
+/* ---------- Tarjetas: blancas, borde fino, sin sombra ---------- */
+.view-card,.panel,.metric-card,.sensor-card,.report-metric,.apple-hour-strip-card,
+.apple-daily-card,.apple-agronomic-card,.history-panel,.notification-panel,
+.farm-parcel-popover,.auth-card,.user-admin li,.user-create-form,
+.table-card,.simulator-card,.ai-forecast-card,.apple-rain-card,
+.apple-irrigation-card,.conditions-rain-card,.current-weather,
+.day-detail-panel,.apple-conditions-panel,.agronomic-chat{
+  border:1px solid #d9e2db!important;border-radius:14px!important;
+  background:#fff;box-shadow:none!important}
+@media(hover:hover) and (pointer:fine){
+  .metric-card:hover,.sensor-card:hover,.report-metric:hover{
+    transform:none;box-shadow:0 6px 20px rgb(8 92 45/.12)!important;border-color:#c9d8cd!important}
+}
+.empty-state,.sensor-error,.weather-data-warning,.report-export-error{
+  border:1px dashed #c9d8cd;border-radius:12px;background:#fff;color:#5b6a61}
+.empty-state strong{color:#1c2420}
+.sensor-readings>div,.selected-metric-grid>div,.parcel-meta-grid>div,
+.day-detail-metrics>div,.notification-item,.irrigation-day{
+  background:#f4f6f4;border:1px solid #e3eae5;border-radius:12px;box-shadow:none}
+.irrigation-key-data>div,.irrigation-parcel-data>div{
+  background:#fff;border:1px solid #e3eae5;border-radius:12px}
+.alert-card{border:1px solid #e3eae5!important;border-radius:12px!important;background:#fff!important;box-shadow:none!important}
+.ai-alert-list,.ai-recommendation{background:#fff;border:1px solid #e3eae5;border-radius:12px}
+.interactive-metric{border:1px solid #d9e2db!important;border-radius:12px!important;box-shadow:none!important}
+.interactive-metric.metric-primary{box-shadow:none!important}
+.sensor-card-selected{outline:2px solid #0b753a;outline-offset:1px}
+.sensor-card-offline{background:#fff}
+.soil-texture-swatch{background:#e7efe9}
+.selected-parcel-map iframe,.map-detail iframe{border-radius:12px}
+
+/* ---------- Pastillas y etiquetas pastel ---------- */
+.data-pill,.range-pill,.metric-unit-pill,.crop-status,.ai-badge,
+.soil-texture-affinity,.farm-parcel-group-label small{
+  border:0;background:#e7efe9;color:#085c2d;border-radius:999px;box-shadow:none}
+.weather-stale-pill,.fallback-pill,.duration-warning{
+  background:#fff0c2!important;color:#7a5200!important;border:0!important}
+.crop-status-alert,.alert-priority{background:#fdecea;color:#b3261e}
+.alert-info .alert-priority{background:#e7efe9;color:#085c2d}
+.schedule-now{background:#fff0c2;color:#7a5200}
+.schedule-rain{background:#e6f0ee;color:#2f5f5a}
+.schedule-planned{background:#e7efe9;color:#085c2d}
+.schedule-watch{background:#eef1e8;color:#55663f}
+.notification-count{background:#b3261e}
+.probe-status-lights i.is-on{box-shadow:none}
+.connection-online,.status-online,.tiny-live{background:#2fae5f;box-shadow:0 0 0 4px rgb(47 174 95/.16)}
+.connection-offline,.status-offline{background:#d9534a;box-shadow:0 0 0 4px rgb(217 83 74/.16)}
+
+/* ---------- Botones e inputs tipo Picking ---------- */
+.outline-button,.map-open-link,.sensor-open-button,.auth-secondary-button,
+.apple-weather-actions a,.apple-weather-actions button,.day-detail-close,
+.ai-insights-toggle,.notification-clear-all,.user-admin li button,
+.chat-suggestions button{
+  border:1px solid #d9e2db!important;border-radius:12px!important;
+  background:#fff!important;color:#1c2420!important;box-shadow:none!important}
+.outline-button:hover,.map-open-link:hover,.auth-secondary-button:hover,
+.apple-weather-actions a:hover,.apple-weather-actions button:hover,
+.day-detail-close:hover,.ai-insights-toggle:hover,.chat-suggestions button:hover{
+  background:#e7efe9!important;border-color:#c9d8cd!important;color:#085c2d!important}
+.sensor-open-button,.auth-methods button[type="submit"],.auth-card form button,
+.user-create-form button[type="submit"],.chat-compose button,.chat-launcher{
+  background:#0b753a!important;border-color:#0b753a!important;color:#fff!important;
+  border-radius:12px!important;box-shadow:none!important}
+.sensor-open-button:hover,.auth-card form button:hover,.chat-launcher:hover{background:#085c2d!important;color:#fff!important}
+.notification-button,.admin-users-mobile,.history-arrows button,.metric-compare-toggle,
+.notification-delete,.menu-button{
+  border:1px solid #d9e2db!important;background:#fff!important;color:#3c4a41!important;
+  border-radius:12px!important;box-shadow:none!important}
+.notification-button:hover,.admin-users-mobile:hover,.history-arrows button:hover:not(:disabled),
+.notification-delete:hover{background:#e7efe9!important;color:#085c2d!important}
+.content-wrap input,.content-wrap select,.content-wrap textarea,
+.auth-card input,.user-admin input,.user-admin select,.chat-compose textarea{
+  border:1px solid #d9e2db!important;border-radius:10px!important;background:#fff;box-shadow:none}
+.content-wrap input:focus,.content-wrap select:focus,.content-wrap textarea:focus,
+.auth-card input:focus,.user-admin input:focus,.user-admin select:focus,.chat-compose textarea:focus{
+  border-color:#0b753a!important;outline:2px solid rgb(11 117 58/.18)}
+
+/* ---------- Segmented sobre #e7efe9, activa verde ---------- */
+.segmented-control,.summary-tabs,.horizon-toggle,.sensor-quick-filters,
+.report-variable-tabs,.period-toggle,.range-choices,.history-period{
+  border:0;background:#e7efe9;border-radius:12px;box-shadow:none}
+.segmented-control button,.summary-tabs .summary-tab,.horizon-toggle button,
+.sensor-quick-filters button,.report-variable-tabs button,
+.period-toggle button,.range-choices button{
+  border-radius:9px!important;color:#085c2d!important;background:transparent!important}
+.segmented-control button:hover,.summary-tabs .summary-tab:hover,.horizon-toggle button:hover,
+.sensor-quick-filters button:hover,.report-variable-tabs button:hover{
+  background:rgb(255 255 255/.65)!important;color:#085c2d!important}
+.segmented-control button.is-active,.summary-tabs .summary-tab-active,
+.summary-tabs .summary-tab[aria-selected="true"],.horizon-toggle button.selected,
+.sensor-quick-filters button.active,.report-variable-tabs button.active,
+.period-toggle button.selected,.range-choices button.selected{
+  background:#0b753a!important;color:#fff!important;box-shadow:none}
+.sensor-filter-count{background:rgb(8 92 45/.12)}
+
+/* ---------- Progreso y medidores suaves ---------- */
+.metric-progress,.report-meter,.sensor-moisture-track,.irrigation-gauge{
+  background:#e3eae5;box-shadow:none}
+.metric-progress i,.report-meter i{background:#0b753a}
+.metric-orange .metric-progress i{background:#c98a3d}
+.metric-blue .metric-progress i{background:#4a9db5}
+/* Zona objetivo verde claro v11 intacta */
+.sensor-moisture-zone,.irrigation-gauge-zone{
+  background:rgb(127 176 105/.5)!important;border:1.5px solid #6a9a52!important}
+.history-loading{background:#e7efe9;color:#085c2d}
+
+/* ---------- Esqueletos suaves ---------- */
+.skeleton-heading i,.skeleton-card i,.skeleton-chart i{
+  background:linear-gradient(100deg,#e3eae5 35%,#f0f4f1 50%,#e3eae5 65%);background-size:220% 100%}
+.skeleton-card,.skeleton-chart{border:1px solid #d9e2db;border-radius:14px;background:#fff}
+
+/* ---------- Barra lateral clara ---------- */
+.sidebar{background:#fff;color:#1c2420;border-right:1px solid #d9e2db;box-shadow:none}
+.brand{background:transparent;border-radius:12px;box-shadow:none}
+.side-section-label{color:#5b6a61}
+.nav-item{color:#3c4a41;border-radius:12px}
+.nav-item:hover{background:#f4f6f4;color:#1c2420}
+.nav-item.nav-active{background:#e7efe9;color:#085c2d;box-shadow:none}
+.nav-icon{background:transparent;color:#5b6a61}
+.nav-active .nav-icon{background:transparent;color:#085c2d}
+.active-dot{background:#0b753a}
+.connection-card{border:1px solid #d9e2db;background:#f4f6f4;border-radius:12px}
+.connection-card strong{color:#1c2420}
+.connection-card small{color:#5b6a61}
+.connection-pulse{background:#e7efe9;color:#085c2d}
+.profile-row strong,.session-profile strong{color:#1c2420}
+.profile-row small,.session-profile small{color:#5b6a61}
+.avatar,.top-avatar{background:#e7efe9;color:#085c2d;border-radius:50%}
+.session-sign-out{border:1px solid #d9e2db;background:#fff;color:#3c4a41;border-radius:12px}
+.session-sign-out:hover{background:#e7efe9;color:#085c2d}
+.admin-users-link{color:#3c4a41}
+.admin-users-link:hover{background:#f4f6f4;color:#085c2d}
+.sidebar-backdrop{background:rgb(28 36 32/.4)}
+
+/* Selector de finca dentro de la sidebar clara */
+.sidebar .farm-parcel-trigger{background:#f4f6f4;border:1px solid #d9e2db;box-shadow:none;border-radius:12px}
+.sidebar .farm-card-label,.sidebar .farm-parcel-trigger-copy small{color:#5b6a61}
+.sidebar .farm-card-name,.sidebar .farm-parcel-breadcrumb{color:#1c2420}
+.sidebar .farm-card-detail,.sidebar .farm-card-probe{color:#5b6a61}
+.farm-card-change{background:#e7efe9;color:#085c2d;border:0;box-shadow:none}
+
+/* ---------- Barra superior limpia ---------- */
+.topbar{background:rgb(255 255 255/.92);border-bottom:1px solid #d9e2db;backdrop-filter:blur(12px)}
+.farm-parcel-trigger{border:1px solid #d9e2db!important;border-radius:12px!important;background:#fff;box-shadow:none!important}
+.farm-parcel-trigger:hover{border-color:#c9d8cd;transform:none}
+.farm-parcel-trigger-icon{background:#e7efe9;color:#085c2d;border-radius:10px}
+.farm-parcel-trigger-copy small{color:#5b6a61}
+.farm-parcel-breadcrumb i{color:#5b6a61}
+.farm-parcel-popover{box-shadow:0 12px 34px rgb(8 92 45/.12)!important}
+.farm-parcel-popover-heading{background:#fff;color:#1c2420;border-bottom:1px solid #e3eae5}
+.farm-parcel-popover-heading strong{color:#1c2420}
+.farm-parcel-popover-heading span{color:#5b6a61}
+.farm-parcel-search{border:1px solid #d9e2db;border-radius:10px;background:#f4f6f4}
+.farm-parcel-group-label{color:#1c2420}
+.farm-parcel-plot-label{color:#5b6a61}
+.farm-parcel-option{border-radius:10px}
+.farm-parcel-option:hover{background:#f4f6f4;border-color:transparent}
+.farm-parcel-option.is-selected{background:#e7efe9;border-color:transparent}
+.is-selected .farm-parcel-option-dot{background:#0b753a;box-shadow:none}
+.farm-parcel-option-active{background:#0b753a}
+.live-indicator{border:1px solid #d9e2db;background:#fff;color:#3c4a41;border-radius:999px}
+.notification-panel{box-shadow:0 12px 34px rgb(8 92 45/.12)!important}
+.mobile-brand-mark{background:transparent!important;padding:2px!important}
+.mobile-bottom-nav{background:rgb(255 255 255/.96);border-top:1px solid #d9e2db;box-shadow:none;backdrop-filter:blur(12px)}
+.mobile-bottom-nav button{color:#5b6a61;border-radius:12px}
+.mobile-bottom-nav button.is-active{background:#e7efe9;color:#085c2d}
+@media(max-width:900px){
+  .mobile-bottom-nav{border:1px solid #d9e2db;border-radius:16px}
+}
+
+/* ---------- Resumen y riego sin bloques oscuros ---------- */
+.decision-kpi-featured{background:#fff!important;color:#1c2420;border:1px solid #d9e2db}
+.decision-kpi-featured *{color:inherit!important}
+.decision-kpi-featured .metric-context,.decision-kpi-featured .kpi-detail{color:#5b6a61!important}
+.decision-kpi-featured .metric-icon{background:#e7efe9!important;color:#085c2d!important}
+.metric-icon,.view-icon{background:#e7efe9!important;color:#085c2d!important;border-radius:10px}
+.irrigation-verdict{border-left:0!important;background:#fff!important}
+.irrigation-verdict-icon{background:#e7efe9;color:#085c2d}
+.irrigation-amount{background:#e7efe9;color:#085c2d;border-radius:12px}
+.irrigation-amount *{color:#085c2d!important}
+.irrigation-calc-result{background:#f4f6f4;border:1px solid #e3eae5;border-radius:12px}
+.ai-forecast-card{background:#fff}
+.ai-recommendation{background:#f4f6f4}
+.ai-chart-tooltip,.chart-tooltip{
+  background:#fff!important;color:#1c2420!important;border:1px solid #d9e2db;
+  border-radius:12px;box-shadow:0 6px 20px rgb(8 92 45/.12)!important}
+
+/* ---------- Tiempo Apple suavizado ---------- */
+.apple-current-card{
+  background:linear-gradient(165deg,#e9f2f7,#f2f7f3)!important;color:#1c2420;
+  border:1px solid #d9e2db!important;box-shadow:none!important;border-radius:14px!important}
+.apple-current-card *{color:#1c2420}
+.apple-current-card small,.apple-current-location,.apple-current-range{color:#5b6a61}
+.apple-hour-strip>button{border-radius:12px!important}
+.apple-hour-strip>button:hover{background:#eef4f0!important}
+.apple-daily-list>button{border-radius:12px!important}
+.apple-daily-list>button:hover,.apple-daily-list>button.active{background:#f4f6f4!important}
+.apple-daily-bar i{background:linear-gradient(90deg,#7fc4d4,#9cc184,#e8cf7a,#e0a06a)}
+.day-detail-panel,.apple-conditions-panel{background:#f4f6f4!important;box-shadow:0 12px 34px rgb(8 92 45/.12)!important}
+.day-apple-chart,.day-apple-chart.sky-clear,.day-apple-chart.sky-cloudy,
+.day-apple-chart.sky-rain,.day-apple-chart.sky-storm,.day-apple-chart.sky-night{
+  background:linear-gradient(180deg,#f2f7fa,#f7faf7)!important;color:#1c2420!important;
+  border:1px solid #d9e2db;border-radius:14px;box-shadow:none}
+.day-apple-column.active{background:rgb(11 117 58/.08);box-shadow:inset 0 0 0 1px #c9d8cd}
+.day-apple-days>button{border-radius:12px!important}
+.day-apple-days>button.active{background:#e7efe9!important;border-color:#c9d8cd;box-shadow:none}
+.hour-detail-light{border-radius:12px!important;box-shadow:none}
+
+/* ---------- Informes y tablas ---------- */
+.report-parcels-table th{background:#f4f6f4;color:#5b6a61}
+.report-parcels-table th,.report-parcels-table td{border-bottom:1px solid #e3eae5}
+.report-parcels-table tbody tr:hover{background:#f9fbf9}
+@media(max-width:900px){
+  .report-parcels-table tr{background:#fff;border:1px solid #d9e2db;border-radius:12px}
+  .report-parcels-table td::before{color:#5b6a61}
+}
+.responsive-table{border-radius:12px}
+.responsive-table th{background:#f4f6f4;color:#5b6a61}
+.responsive-table td{border-top:1px solid #e3eae5;color:#3c4a41}
+
+/* ---------- Login y administración como Picking ---------- */
+.auth-screen{background:#f4f6f4}
+.auth-card{border-radius:14px!important}
+.auth-logo-panel{background:#fff;border:0;border-radius:12px}
+.auth-kicker{color:#5b6a61}
+.auth-description,.auth-footnote{color:#5b6a61}
+.auth-error,.auth-notice-error{background:#fdecea;color:#b3261e;border:0;border-radius:12px}
+.auth-notice{background:#e7efe9;color:#085c2d;border:0;border-radius:12px}
+.google-sign-in-button{border:1px solid #d9e2db!important;border-radius:12px!important;background:#fff!important;box-shadow:none!important}
+.user-admin{background:transparent}
+.agronomic-chat{box-shadow:0 12px 34px rgb(8 92 45/.12)!important}
+.chat-avatar,.chat-bot-icon{background:#e7efe9;color:#085c2d;border-radius:10px}
+.chat-context{background:#f4f6f4}
+.chat-assistant{background:#f4f6f4;border:1px solid #e3eae5}
+.chat-user{background:#e7efe9;border:1px solid #d9e2db}
+
+@media print{
+  body{background:#fff}
+  .view-card,.panel{border-color:#d9e2db!important}
+}
+
+/* ---------- Restos oscuros de capas anteriores ---------- */
+.probe-status{background:#fff;border:1px solid #d9e2db;border-radius:14px;box-shadow:none}
+.probe-status-lights{background:#f4f6f4;border:1px solid #e3eae5}
+.probe-status-lights .light-red{background:#e5736a}
+.probe-status-lights .light-amber{background:#e8b34b}
+.probe-status-lights .light-green{background:#4cb877}
+.probe-status-copy strong{color:#1c2420}
+.metric-reading strong,.history-heading h2,.apple-weather-heading-row h2,
+.metric-card-toggle strong{color:#1c2420}
+.metric-card-toggle{border:1px solid #d9e2db;border-radius:12px;background:#fff;box-shadow:none}
+.metric-primary .metric-card-toggle{background:#e7efe9;border-color:#c9d8cd;color:#1c2420}
+.metric-primary .metric-card-toggle span,.metric-primary .metric-card-toggle small{color:#5b6a61}
+.parcel-crop-banner{background:#f4f6f4;border:1px solid #e3eae5;border-radius:12px;color:#1c2420}
+.parcel-crop-banner small{color:#5b6a61}
+.parcel-crop-banner strong{color:#1c2420}
+.weather-irrigation-guidance,.apple-irrigation-card{background:#f4f6f4;border-color:#d9e2db}
+.current-weather-metrics>*{background:#f4f6f4;border:1px solid #e3eae5;border-radius:12px}
+.soil-texture-thresholds>*{background:#f4f6f4;border:1px solid #e3eae5;border-radius:12px}
+.chat-header{background:#fff;color:#1c2420;border-bottom:1px solid #e3eae5}
+.chat-header strong{color:#1c2420}
+.chat-header small{color:#5b6a61}
+.chat-header button{border:1px solid #d9e2db;background:#fff;color:#3c4a41;border-radius:10px}
+.chat-context strong{color:#1c2420}
+.chat-context span{color:#5b6a61}
+.admin-users-link{border:1px solid #d9e2db;border-radius:12px;background:#fff;box-shadow:none}
+.responsive-table{border:1px solid #d9e2db}
+.responsive-table th,.chat-table th{background:#f4f6f4;color:#5b6a61}
+.responsive-table tbody tr:nth-child(even){background:#f9fbf9}
+.apple-weather-kicker{color:#5b6a61}
+.decision-kpi-featured .metric-reading strong{color:#085c2d!important}
+.decision-kpi-featured .metric-reading span{color:#5b6a61!important}

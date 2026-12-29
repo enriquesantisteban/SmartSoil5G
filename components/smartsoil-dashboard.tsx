@@ -376,7 +376,7 @@ export function SmartSoilDashboard({ initialProbeId, probes, account, isAdmin = 
 
   return <main className="app-shell">
     <aside className="sidebar">
-      <a className="brand" href="#inicio" aria-label="SmartSoil inicio"><img className="brand-logo" src="/logo-dark.png" alt="SmartSoil 5G"/></a><FarmParcelSelector variant="sidebar" probes={probeOptions} selectedProbeId={selectedProbeId} onSelect={setSelectedProbeId} />
+      <a className="brand" href="#inicio" aria-label="SmartSoil inicio"><img className="brand-logo" src="/logo-light.png" alt="SmartSoil 5G"/></a><FarmParcelSelector variant="sidebar" probes={probeOptions} selectedProbeId={selectedProbeId} onSelect={setSelectedProbeId} />
       <div className="side-section-label">MONITORIZACIÓN</div>
       <nav className="side-nav" aria-label="Navegación principal">
         <a className={`nav-item ${activeView === 'resumen' ? 'nav-active' : ''}`} href="#inicio" onClick={(event) => { event.preventDefault(); navigateToView('resumen') }}><span className="nav-icon"><Activity size={17} /></span>Resumen de finca{activeView === 'resumen' && <span className="active-dot" />}</a>
