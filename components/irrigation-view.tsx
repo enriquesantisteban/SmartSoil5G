@@ -6,6 +6,7 @@ import type { AiForecastResult } from '@/lib/ai-forecast'
 import { formatDisplayDate } from '@/lib/date-format'
 import { formatDurationMinutes, joinLabelParts, probeCropLabel, readingFreshness, todayInTimeZone } from '@/lib/display-labels'
 import type { DenodlMeasurementKey, DenodlSnapshot, HydroBallProbe, WeatherForecast } from '@/lib/smartsoil-data'
+import { LoadingSkeleton } from '@/components/loading-skeleton'
 
 /**
  * Riego: qué hacer hoy (v12, desde cero).
@@ -167,6 +168,7 @@ export function IrrigationPlanView({ probe, snapshot, forecast, agronomy }: {
       <span className="data-pill">{forecast.stale ? 'Previsión desactualizada' : snapshot?.source === 'denodl' ? 'Sonda DENODL + Open-Meteo' : 'Sin lecturas de sonda'}</span>
     </div>
 
+    {!snapshot ? <LoadingSkeleton label="Cargando plan de riego" cards={3} chart/> : <>
     <article className={`view-card irrigation-verdict tone-${tone}`}>
       <div className="irrigation-verdict-main">
         <span className="irrigation-verdict-icon"><VerdictIcon size={24} aria-hidden="true"/></span>
@@ -261,5 +263,6 @@ export function IrrigationPlanView({ probe, snapshot, forecast, agronomy }: {
           {freshness.state !== 'fresh' && <p className="duration-warning" role="status"><AlertTriangle size={16} aria-hidden="true"/> Lectura {freshness.label}: el veredicto puede estar desfasado. Comprueba la sonda.</p>}
         </>}
     </article>
+  </>}
   </section>
 }
