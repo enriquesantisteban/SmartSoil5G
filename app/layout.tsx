@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import './design-v8.css'
+import './design-v18.css'
 
 export const metadata: Metadata = {
   title: 'SmartSoil 5G | Agricultura de precisión',

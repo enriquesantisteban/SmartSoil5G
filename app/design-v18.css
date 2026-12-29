@@ -1,0 +1,408 @@
+/* ============================================================
+   SmartSoil 5G · v18 — vuelta completa de diseño e interacción
+   Capa final sobre v8-v17: un solo sistema moderno para
+   escritorio ancho, laptop, media ventana, tablet y móvil.
+   Paleta campo aprobada; Tiempo conserva la lógica Apple.
+   ============================================================ */
+:root{
+  --v18-bg:#f6f4ec; --v18-card:#fff; --v18-card-2:#f4f6f0;
+  --v18-ink:#16281b; --v18-ink-2:#2e4634; --v18-muted:#51604f;
+  --v18-pine:#1e4d2b; --v18-pine-2:#2a6339; --v18-leaf:#dce8c8;
+  --v18-line:#c9d4bd; --v18-line-soft:#e0e7d5;
+  --v18-terra:#8a5a33; --v18-terra-dark:#7c4a21; --v18-teal:#2f6f6a;
+  --v18-r:22px; --v18-r-sm:14px; --v18-r-xs:10px;
+  --v18-shadow:0 1px 2px rgb(22 40 27/.05),0 10px 30px rgb(22 40 27/.07);
+  --v18-shadow-hover:0 2px 4px rgb(22 40 27/.06),0 18px 42px rgb(22 40 27/.12);
+  --v18-ease:cubic-bezier(.22,.8,.28,1);
+  --v18-font:"Avenir Next","Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--v18-font);background:
+  radial-gradient(1000px 480px at 88% -8%,rgb(190 205 150/.28),transparent 62%),
+  radial-gradient(760px 420px at -8% 4%,rgb(47 111 106/.12),transparent 58%),
+  linear-gradient(180deg,#f8f6ef,var(--v18-bg) 46%,#efece0)}
+.app-shell,.auth-screen,.user-admin,.agronomic-chat,.notification-panel,
+.app-shell *,.auth-screen *,.user-admin *{font-family:var(--v18-font)}
+.app-shell,.main-area,.content-wrap,.view-stack,.field-workspace{min-width:0;max-width:100%}
+body{overflow-x:clip}
+.content-wrap{container-type:inline-size;animation:v18-view-in .32s var(--v18-ease) both}
+@keyframes v18-view-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+::selection{background:var(--v18-leaf);color:var(--v18-pine)}
+:focus-visible{outline:3px solid rgb(138 90 51/.75);outline-offset:2px}
+
+/* ---------- Tipografía única e igualada ---------- */
+.content-wrap{font-size:15px;color:var(--v18-ink)}
+.content-wrap p,.content-wrap li,.content-wrap td{font-size:14.5px;line-height:1.55;color:var(--v18-ink-2)}
+.content-wrap small{font-size:12.5px;line-height:1.45;color:var(--v18-ink-2)}
+.content-wrap h1{font-size:clamp(28px,3.4vw,40px);line-height:1.05;letter-spacing:-.025em;color:var(--v18-pine)}
+.content-wrap h2{font-size:clamp(21px,2.4vw,28px);line-height:1.15;letter-spacing:-.018em;color:var(--v18-pine)}
+.content-wrap h3{font-size:17px;line-height:1.25;color:var(--v18-pine)}
+.section-kicker,.eyebrow{font-size:11.5px!important;font-weight:800;letter-spacing:.14em;color:var(--v18-terra-dark)}
+.page-heading p,.view-title p{max-width:72ch}
+
+/* ---------- Tarjetas y superficies ---------- */
+.view-card,.panel,.metric-card,.sensor-card,.report-metric,.apple-hour-strip-card,
+.apple-daily-card,.apple-agronomic-card,.history-panel,.notification-panel,
+.farm-parcel-popover,.auth-card,.user-admin li{
+  border:1px solid var(--v18-line-soft)!important;border-radius:var(--v18-r)!important;
+  background:var(--v18-card);box-shadow:var(--v18-shadow)}
+.view-card,.panel,.history-panel{padding:clamp(16px,2vw,24px)}
+@media(hover:hover) and (pointer:fine){
+  .metric-card,.sensor-card,.report-metric{transition:transform .22s var(--v18-ease),box-shadow .22s var(--v18-ease),border-color .22s}
+  .metric-card:hover,.sensor-card:hover,.report-metric:hover{transform:translateY(-3px);box-shadow:var(--v18-shadow-hover);border-color:var(--v18-line)!important}
+}
+.empty-state,.sensor-error,.weather-data-warning,.report-export-error{
+  border:1px dashed var(--v18-line);border-radius:var(--v18-r-sm);background:var(--v18-card-2);
+  padding:18px;color:var(--v18-ink-2);font-size:14.5px;line-height:1.55}
+.empty-state strong{display:block;color:var(--v18-pine);font-size:16px;margin-bottom:4px}
+.data-pill,.range-pill,.metric-unit-pill,.crop-status,.alert-priority,.ai-badge{
+  border-radius:999px;border:1px solid var(--v18-line);background:var(--v18-card-2);
+  color:var(--v18-pine);font-size:12.5px;font-weight:750;padding:6px 11px}
+
+/* ---------- Botones: primario, secundario, fantasma, icono ---------- */
+.content-wrap button,.topbar button,.auth-screen button,.user-admin button,.chat-launcher{
+  font:inherit;transition:background .18s,border-color .18s,color .18s,transform .18s,box-shadow .18s}
+.content-wrap button:not(:disabled):active,.topbar button:not(:disabled):active{transform:scale(.98)}
+button:disabled{opacity:.48;cursor:not-allowed!important;transform:none!important}
+.outline-button,.map-open-link,.sensor-open-button,.auth-secondary-button,
+.apple-weather-actions a,.apple-weather-actions button,.day-detail-close{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;
+  padding:10px 16px;border:1.5px solid var(--v18-line)!important;border-radius:999px!important;
+  background:#fff!important;color:var(--v18-pine)!important;font-size:14px;font-weight:750;text-decoration:none}
+.outline-button:hover,.map-open-link:hover,.sensor-open-button:hover,.auth-secondary-button:hover,
+.apple-weather-actions a:hover,.apple-weather-actions button:hover,.day-detail-close:hover{
+  background:var(--v18-card-2)!important;border-color:var(--v18-pine-2)!important}
+.sensor-open-button{width:100%;background:var(--v18-pine)!important;color:#fff!important;border-color:var(--v18-pine)!important}
+.sensor-open-button:hover{background:var(--v18-pine-2)!important;color:#fff!important}
+.notification-button,.admin-users-mobile,.history-arrows button,.metric-compare-toggle{
+  border:1px solid var(--v18-line-soft)!important;background:#fff!important;color:var(--v18-pine)!important;
+  border-radius:13px!important;box-shadow:0 4px 14px rgb(22 40 27/.06)}
+.notification-button:hover,.admin-users-mobile:hover,.history-arrows button:hover:not(:disabled){background:var(--v18-card-2)!important}
+input,select,textarea{font:inherit;color:var(--v18-ink)}
+.content-wrap input,.content-wrap select,.content-wrap textarea,.auth-card input,.user-admin input,.user-admin select{
+  min-height:46px;border:1.5px solid var(--v18-line)!important;border-radius:13px!important;background:#fff;padding:10px 13px}
+.content-wrap input:focus,.content-wrap select:focus,.content-wrap textarea:focus,
+.auth-card input:focus,.user-admin input:focus,.user-admin select:focus{
+  border-color:var(--v18-teal)!important;outline:3px solid rgb(47 111 106/.18);outline-offset:0}
+
+/* ---------- Selectores divididos (segmented) ---------- */
+.segmented-control,.summary-tabs,.horizon-toggle,.sensor-quick-filters,.report-variable-tabs{
+  display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:4px;
+  border:1px solid var(--v18-line-soft);border-radius:999px;background:#e9eee0;
+  box-shadow:inset 0 1px 3px rgb(22 40 27/.07)}
+.segmented-control button,.summary-tabs .summary-tab,.horizon-toggle button,
+.sensor-quick-filters button,.report-variable-tabs button{
+  min-height:42px;padding:9px 16px;border:0!important;border-radius:999px!important;
+  background:transparent!important;color:var(--v18-ink-2)!important;
+  font-size:14px;font-weight:750;white-space:nowrap;cursor:pointer}
+.segmented-control button:hover,.summary-tabs .summary-tab:hover,.horizon-toggle button:hover,
+.sensor-quick-filters button:hover,.report-variable-tabs button:hover{color:var(--v18-pine)!important;background:rgb(255 255 255/.55)!important}
+.segmented-control button.is-active,.summary-tabs .summary-tab-active,
+.summary-tabs .summary-tab[aria-selected="true"],.horizon-toggle button.selected,
+.sensor-quick-filters button.active,.report-variable-tabs button.active{
+  background:var(--v18-pine)!important;color:#fff!important;box-shadow:0 6px 16px rgb(30 77 43/.28)}
+.summary-tabs{display:flex;width:fit-content;max-width:100%;margin:4px 0 18px;overflow-x:auto;scrollbar-width:none}
+.summary-tabs::-webkit-scrollbar{display:none}
+.sensor-filter-count{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;margin-left:5px;border-radius:999px;background:rgb(30 77 43/.12);font-size:12px}
+.sensor-quick-filters button.active .sensor-filter-count{background:rgb(255 255 255/.22)}
+
+/* ---------- Esqueletos de carga ---------- */
+.loading-skeleton{display:grid;gap:16px;padding:4px 0}
+.skeleton-heading{display:grid;gap:9px;max-width:520px}
+.skeleton-heading i,.skeleton-card i,.skeleton-chart i{
+  display:block;border-radius:999px;background:linear-gradient(100deg,#e3e9da 35%,#f5f7ef 50%,#e3e9da 65%);
+  background-size:220% 100%;animation:v18-shimmer 1.35s ease-in-out infinite}
+.skeleton-heading i:first-child{width:38%;height:13px}
+.skeleton-heading i:last-child{width:76%;height:26px;border-radius:10px}
+.skeleton-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px}
+.skeleton-card{display:grid;gap:12px;min-height:128px;padding:18px;border:1px solid var(--v18-line-soft);border-radius:var(--v18-r);background:#fff}
+.skeleton-card i:nth-child(1){width:44%;height:12px}
+.skeleton-card i:nth-child(2){width:68%;height:34px;border-radius:11px}
+.skeleton-card i:nth-child(3){width:88%;height:12px}
+.skeleton-chart{position:relative;display:flex;align-items:flex-end;gap:4%;height:clamp(220px,34vw,360px);padding:28px;border:1px solid var(--v18-line-soft);border-radius:var(--v18-r);background:#fff;overflow:hidden}
+.skeleton-chart i{flex:1;border-radius:12px 12px 4px 4px}
+.skeleton-chart i:nth-child(1){height:38%}.skeleton-chart i:nth-child(2){height:58%}
+.skeleton-chart i:nth-child(3){height:46%}.skeleton-chart i:nth-child(4){height:76%}
+.skeleton-chart i:nth-child(5){height:64%}
+@keyframes v18-shimmer{to{background-position:-120% 0}}
+.history-chart{position:relative}
+.history-skeleton{position:absolute;inset:0;z-index:3;background:#fff;border-radius:var(--v18-r-sm);padding:8px}
+.history-skeleton .skeleton-chart{height:100%;min-height:220px;border:0;box-shadow:none}
+.history-loading{border-radius:999px;background:var(--v18-pine);color:#fff;padding:6px 11px;font-size:12.5px;font-weight:750}
+
+/* ---------- Barras de progreso y medidores ---------- */
+.metric-progress,.report-meter{height:9px;border-radius:999px;background:#e3e9da;overflow:hidden;margin:10px 0 2px}
+.metric-progress i,.report-meter i{display:block;height:100%;border-radius:inherit;
+  background:linear-gradient(90deg,var(--v18-teal),#6aa84f);transition:width .55s var(--v18-ease)}
+.metric-orange .metric-progress i{background:linear-gradient(90deg,#d99a26,#b3542e)}
+.metric-blue .metric-progress i{background:linear-gradient(90deg,#37b6ce,var(--v18-teal))}
+.sensor-moisture-track,.irrigation-gauge{height:14px;border-radius:999px;background:#e3e9da;box-shadow:inset 0 1px 3px rgb(22 40 27/.12)}
+.sensor-moisture-zone,.irrigation-gauge-zone{background:rgb(127 176 105/.5)!important;border:1.5px solid #6a9a52!important}
+.soil-texture-affinity{border-radius:999px;background:var(--v18-leaf);color:var(--v18-pine);font-weight:800;padding:5px 10px}
+
+/* ---------- Acordeones: botón + panel debajo ---------- */
+.ai-insights-toggle{width:100%;min-height:58px;display:flex;align-items:center;justify-content:space-between;gap:14px;
+  padding:14px 18px;border:1.5px solid var(--v18-line)!important;border-radius:18px!important;background:#fff!important;color:var(--v18-pine)!important;text-align:left}
+.ai-insights-toggle:hover{background:var(--v18-card-2)!important}
+.ai-insights-toggle svg{flex:none;transition:transform .25s var(--v18-ease)}
+.ai-insights-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+.ai-result-grid{animation:v18-panel-in .28s var(--v18-ease) both}
+@keyframes v18-panel-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.alert-card{border-radius:16px!important;border:1px solid var(--v18-line-soft)!important;background:#fff!important}
+
+/* ---------- Estructura y navegación ---------- */
+.sidebar{background:linear-gradient(178deg,#245c34,#173f24 58%,#102d1a);box-shadow:16px 0 44px rgb(22 40 27/.2)}
+.brand{border-radius:18px;box-shadow:0 12px 28px rgb(0 0 0/.18)}
+.nav-item{border-radius:15px;min-height:52px}
+.nav-item.nav-active{background:linear-gradient(120deg,#eef4dc,var(--v18-leaf));box-shadow:0 10px 24px rgb(0 0 0/.2)}
+.topbar{background:rgb(250 249 243/.86);backdrop-filter:blur(18px) saturate(1.25);border-bottom:1px solid rgb(201 212 189/.75)}
+.farm-parcel-trigger{border-radius:18px!important;border:1.5px solid var(--v18-line)!important;box-shadow:var(--v18-shadow)}
+.farm-parcel-popover{width:min(460px,calc(100vw - 24px));max-height:min(72dvh,640px);overflow:auto}
+.farm-parcel-option{border-radius:14px!important;min-height:56px}
+.farm-parcel-option:hover,.farm-parcel-option.is-selected{background:var(--v18-card-2)!important}
+.notification-panel{width:min(430px,calc(100vw - 24px));max-height:min(76dvh,680px);overflow:auto;padding:16px}
+.notification-item{border-radius:16px;background:var(--v18-card-2);padding:14px 52px 14px 14px;margin-top:10px}
+.notification-delete{min-width:40px;min-height:40px;border-radius:12px!important}
+.notification-clear-all{min-height:40px;border-radius:999px!important}
+.mobile-bottom-nav{background:rgb(255 255 255/.92);backdrop-filter:blur(18px) saturate(1.3);
+  border-top:1px solid var(--v18-line-soft);box-shadow:0 -12px 34px rgb(22 40 27/.1);
+  padding-bottom:env(safe-area-inset-bottom)}
+.mobile-bottom-nav button{border-radius:14px;color:var(--v18-ink-2)}
+.mobile-bottom-nav button.is-active{background:var(--v18-leaf);color:var(--v18-pine)}
+.chat-launcher{border-radius:999px!important;box-shadow:0 16px 38px rgb(22 40 27/.3)!important}
+.agronomic-chat{border-radius:24px!important;border:1px solid var(--v18-line-soft);box-shadow:0 28px 70px rgb(22 40 27/.3)}
+.chat-suggestions button,.chat-compose button{border-radius:999px!important;min-height:42px}
+
+/* ---------- Rejillas que refluyen por ancho del contenido ---------- */
+.view-stack,.field-workspace{display:grid;gap:clamp(14px,2vw,22px)}
+.metrics-grid,.decision-kpis,.sensor-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:14px}
+.decision-kpi-featured{grid-column:span 2;background:linear-gradient(135deg,var(--v18-pine),#2f6f6a)!important;color:#fff}
+.decision-kpi-featured *{color:#fff!important}
+.decision-kpi-featured .metric-icon{background:rgb(255 255 255/.16)!important}
+.metric-reading strong{font-size:clamp(28px,3vw,38px);letter-spacing:-.03em}
+.sensor-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:16px}
+.sensor-card-selected{outline:2px solid var(--v18-pine-2);outline-offset:2px}
+.sensor-readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.sensor-readings>div{background:var(--v18-card-2);border-radius:13px;padding:10px 12px;min-width:0}
+.report-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:14px}
+.report-support-block,.ai-result-grid,.apple-agronomic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px}
+.selected-parcel-layout{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(300px,.82fr);gap:16px;align-items:start}
+.selected-metric-grid,.parcel-meta-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px}
+.selected-metric-grid>div,.parcel-meta-grid>div{background:var(--v18-card-2);border-radius:16px;padding:15px;min-width:0}
+.parcel-crop-banner strong{font-size:clamp(22px,3vw,30px);line-height:1.12}
+.selected-parcel-map iframe{width:100%;min-height:340px;border:0;border-radius:16px}
+.stats-workspace .interactive-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}
+.interactive-metric{border-radius:17px!important;border:1.5px solid var(--v18-line-soft)!important;background:#fff;overflow:hidden}
+.interactive-metric.metric-primary{border-color:var(--metric-color)!important;box-shadow:0 10px 26px rgb(22 40 27/.1)}
+.history-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.history-date-range{font-size:13.5px;color:var(--v18-ink-2);font-weight:650}
+.history-arrows{display:flex;gap:7px;margin-left:auto}
+.history-arrows button{width:44px;height:44px;display:grid;place-items:center}
+.stats-workspace .history-chart{height:clamp(320px,52vh,500px);min-height:320px}
+.ai-chart{height:clamp(300px,48vh,460px)}
+.report-chart{height:clamp(280px,44vh,420px)}
+.parcel-retention-chart{height:clamp(240px,36vh,340px)}
+.chart-variable-legend,.stats-chart-legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13.5px;color:var(--v18-ink-2)}
+.recharts-tooltip-wrapper{outline:none!important}
+
+/* ---------- Riego ---------- */
+.irrigation-verdict{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(220px,.75fr);gap:18px 26px;align-items:center}
+.irrigation-key-data{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin:0}
+.irrigation-key-data>div,.irrigation-parcel-data>div{background:rgb(255 255 255/.72);border:1px solid var(--v18-line-soft);border-radius:15px;padding:13px 15px;min-width:0}
+.irrigation-amount{background:var(--v18-pine);color:#fff;border-radius:18px;padding:18px}
+.irrigation-amount *{color:#fff!important}
+.irrigation-calc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:14px;align-items:stretch}
+.irrigation-calc-result{display:grid;place-items:center;text-align:center;border-radius:18px;background:linear-gradient(140deg,var(--v18-card-2),#e7efdc);padding:18px;min-height:118px}
+.irrigation-week-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;padding:0;list-style:none}
+.irrigation-day{border:1px solid var(--v18-line-soft);border-radius:16px;background:#fff;padding:14px;display:grid;gap:7px;min-width:0}
+.irrigation-parcel-data{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}
+.duration-warning{border-radius:14px;background:#fdf3e3;border:1px solid #ecd3a3;padding:12px 14px;color:#6b4a12!important}
+
+/* ---------- Tiempo Apple, legible en claro al detalle ---------- */
+.apple-current-card{border-radius:26px!important;background:linear-gradient(160deg,#4a90d9,#2f63b8 58%,#274b8f)!important;box-shadow:0 20px 46px rgb(39 75 143/.28)}
+.apple-current-main strong{font-size:clamp(58px,9vw,92px);line-height:.95;letter-spacing:-.045em}
+.apple-hour-strip{display:flex;gap:5px;overflow-x:auto;scroll-snap-type:x proximity;padding:8px 2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.apple-hour-strip::-webkit-scrollbar{display:none}
+.apple-hour-strip>button{flex:0 0 62px;min-height:96px;scroll-snap-align:start;border-radius:17px!important}
+.apple-hour-strip>button:hover{background:#eef4fb!important}
+.apple-daily-list{display:grid;gap:4px}
+.apple-daily-list>button{min-height:56px;border-radius:15px!important;padding:8px 12px}
+.apple-daily-list>button:hover,.apple-daily-list>button.active{background:var(--v18-card-2)!important}
+.day-detail-overlay,.apple-conditions-overlay{padding:clamp(8px,2vw,24px)}
+.day-detail-panel,.apple-conditions-panel{width:min(980px,100%);max-height:calc(100dvh - 24px);overflow:auto;border-radius:26px!important;background:#fbfaf5!important;box-shadow:0 30px 80px rgb(22 40 27/.34)}
+.day-detail-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:11px}
+.day-detail-metrics>div{background:#fff;border:1px solid var(--v18-line-soft);border-radius:17px;padding:15px;min-width:0}
+.hour-detail-light{border-radius:19px!important;box-shadow:var(--v18-shadow)}
+.day-apple-chart{background:linear-gradient(180deg,#fff,#f2f7ee)!important;color:var(--v18-ink)!important;border:1px solid var(--v18-line-soft);border-radius:20px}
+.day-apple-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.day-apple-days>button{min-width:0;border-radius:15px!important;padding:10px 4px}
+.day-apple-days>button.active{background:var(--v18-leaf)!important}
+
+/* ---------- Informes y tablas ---------- */
+.report-title{align-items:flex-start}
+.report-actions{display:flex;flex-wrap:wrap;gap:9px;align-items:center;justify-content:flex-end}
+.report-variable-tabs{margin:12px 0 16px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.report-variable-tabs::-webkit-scrollbar{display:none}
+.report-parcels-table table{width:100%;border-collapse:separate;border-spacing:0;font-size:14.5px}
+.report-parcels-table th{background:var(--v18-card-2);color:var(--v18-pine);font-size:12.5px;letter-spacing:.04em;text-transform:uppercase}
+.report-parcels-table th,.report-parcels-table td{padding:12px;border-bottom:1px solid var(--v18-line-soft);text-align:left;vertical-align:top}
+.report-parcels-table tbody tr:hover{background:#fbfcf8}
+.responsive-table{overflow-x:auto;border-radius:16px}
+
+/* ---------- Login y administración ---------- */
+.auth-screen{min-height:100dvh;display:grid;place-items:center;padding:clamp(14px,4vw,40px)}
+.auth-card{width:min(520px,100%);padding:clamp(22px,4vw,38px);border-radius:28px!important}
+.auth-logo-panel{display:grid;place-items:center;background:linear-gradient(140deg,#fff,var(--v18-card-2));border:1px solid var(--v18-line-soft);border-radius:20px;padding:20px;margin-bottom:22px}
+.auth-logo{max-width:min(300px,80%);height:auto}
+.auth-methods{display:grid;gap:12px}
+.auth-methods button,.auth-card form button{min-height:50px;border-radius:999px!important;font-weight:800}
+.user-admin{width:min(1080px,100%);margin:0 auto;padding:clamp(18px,4vw,42px)}
+.user-admin h1{font-size:clamp(28px,4vw,40px);color:var(--v18-pine);letter-spacing:-.025em}
+.user-create-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;align-items:end;background:#fff;border:1px solid var(--v18-line-soft);border-radius:var(--v18-r);padding:18px;box-shadow:var(--v18-shadow)}
+.user-admin ul{display:grid;gap:11px;padding:0;list-style:none}
+.user-admin li{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:16px 18px}
+.user-admin li button{min-height:44px;border-radius:999px!important;padding:9px 15px;font-weight:750}
+
+/* ---------- Escritorio ancho y laptop ---------- */
+@media(min-width:1280px){
+  .sidebar{width:272px}.main-area{margin-left:272px}
+  .content-wrap{max-width:1500px;padding:30px 40px 64px}
+  .topbar{padding:15px 40px}
+}
+@media(min-width:1025px) and (max-width:1279px){
+  .sidebar{width:232px;padding:20px 14px 16px}.main-area{margin-left:232px}
+  .content-wrap{padding:24px 26px 56px}.topbar{padding:13px 26px}
+  .nav-item{padding-inline:11px;font-size:14px}
+}
+/* Media ventana / tablet horizontal: sidebar compacta de iconos,
+   selector en la barra superior; el contenido no queda aplastado. */
+@media(min-width:901px) and (max-width:1024px){
+  .sidebar{width:86px;padding:16px 12px}
+  .main-area{margin-left:86px}
+  .sidebar .brand{padding:10px 7px;margin-bottom:18px;border-radius:15px}
+  .sidebar .farm-parcel-control,.side-section-label,.connection-card>div,.connection-card>i,
+  .sidebar .session-profile>div,.sidebar .avatar{display:none!important}
+  .side-nav{gap:8px}
+  .nav-item{justify-content:center;min-height:56px;padding:8px;font-size:0}
+  .nav-item .active-dot{display:none}
+  .nav-icon{width:40px;height:40px;border-radius:13px}
+  .sidebar-bottom{justify-items:center}
+  .connection-card{padding:10px;border-radius:15px}
+  .admin-users-link{font-size:0!important;justify-content:center;width:52px;min-height:52px;padding:0!important}
+  .sidebar .session-profile{padding:0}
+  .sidebar .session-sign-out{margin:0;width:52px;height:52px}
+  .topbar{display:flex!important;padding:12px 18px;gap:12px}
+  .topbar>.farm-parcel-control{display:block!important;flex:1;min-width:0}
+  .topbar .farm-parcel-trigger{width:100%;max-width:none;min-height:56px}
+  .mobile-brand-mark{display:none!important}
+  .content-wrap{padding:22px 22px 54px}
+  .range-pill{display:none!important}
+}
+/* Tablet y ventana estrecha: barra inferior, cabecera en dos filas */
+@media(max-width:900px){
+  .sidebar{display:none!important}.main-area{margin-left:0}
+  .content-wrap{padding:20px 18px calc(112px + env(safe-area-inset-bottom))}
+  .topbar{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;
+    grid-template-areas:"brand actions actions" "selector selector selector";
+    align-items:center;gap:9px 10px;padding:10px 14px;height:auto!important}
+  .mobile-brand-mark{grid-area:brand;width:46px;height:46px;object-fit:contain;border-radius:13px;background:var(--v18-pine);padding:5px;box-sizing:border-box}
+  .topbar>.farm-parcel-control{grid-area:selector;width:100%;min-width:0}
+  .topbar .farm-parcel-trigger{width:100%;max-width:none;min-height:54px}
+  .topbar-actions{grid-area:actions;display:flex;align-items:center;justify-content:flex-end;gap:7px;margin-left:auto;min-width:0}
+  .range-pill,.top-avatar{display:none!important}
+  .live-indicator{font-size:0!important;width:12px;height:12px;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+  .notification-button,.admin-users-mobile,.mobile-session button,.mobile-session a{
+    width:46px!important;height:46px!important;min-width:46px;display:grid!important;place-items:center;border-radius:14px!important}
+  .mobile-session .avatar,.mobile-session .session-profile>div{display:none!important}
+  .mobile-session .session-profile{padding:0!important;background:transparent!important;border:0!important}
+  .notification-panel{position:fixed;left:12px;right:12px;top:calc(126px + env(safe-area-inset-top));width:auto;z-index:90}
+  .farm-parcel-popover{position:fixed;left:12px;right:12px;top:calc(126px + env(safe-area-inset-top));width:auto;z-index:90}
+  .mobile-bottom-nav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:80;
+    display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;padding:7px;border:1px solid var(--v18-line-soft);border-radius:22px}
+  .mobile-bottom-nav button{min-height:56px;display:grid;place-items:center;gap:2px;padding:6px 2px;font-size:11px;font-weight:750}
+  .chat-launcher{bottom:calc(96px + env(safe-area-inset-bottom))!important;right:16px!important}
+  .agronomic-chat{left:12px;right:12px;width:auto;max-width:none;bottom:calc(92px + env(safe-area-inset-bottom));max-height:calc(100dvh - 190px)}
+  .selected-parcel-layout{grid-template-columns:1fr}
+  .irrigation-verdict{grid-template-columns:1fr}
+  .report-actions{justify-content:flex-start}
+  .report-parcels-table thead{display:none}
+  .report-parcels-table table,.report-parcels-table tbody,.report-parcels-table tr,.report-parcels-table td{display:block;width:100%}
+  .report-parcels-table tr{background:#fbfcf8;border:1px solid var(--v18-line-soft);border-radius:16px;padding:9px 13px;margin-bottom:11px}
+  .report-parcels-table td{display:flex;justify-content:space-between;gap:16px;border:0;padding:7px 0;text-align:right}
+  .report-parcels-table td::before{content:attr(data-label);color:var(--v18-ink-2);font-weight:750;text-align:left}
+  .responsive-table{overflow:visible}
+}
+@media(max-width:700px){
+  .content-wrap{padding-inline:14px}
+  .page-heading{margin-bottom:14px}
+  .summary-tabs{width:100%}
+  .summary-tabs .summary-tab{flex:1;padding-inline:10px;font-size:13px}
+  .decision-kpi-featured{grid-column:1/-1}
+  .stats-workspace .interactive-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sensor-grid{grid-template-columns:1fr}
+  .apple-agronomic-grid,.report-support-block,.ai-result-grid{grid-template-columns:1fr}
+  .hour-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .day-apple-days{gap:4px}.day-apple-days>button{padding-inline:2px}
+  .segmented-control,.sensor-quick-filters{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .segmented-control::-webkit-scrollbar,.sensor-quick-filters::-webkit-scrollbar{display:none}
+}
+@media(max-width:520px){
+  .metrics-grid,.decision-kpis,.sensor-kpis{grid-template-columns:1fr}
+  .metric-card{min-height:0}
+  .stats-workspace .history-chart{height:340px;min-height:340px}
+  .history-controls{align-items:stretch}
+  .history-period{width:100%}.history-period button{flex:1}
+  .history-arrows{margin-left:0}
+  .irrigation-week-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .selected-metric-grid,.parcel-meta-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .report-metrics{grid-template-columns:1fr}
+  .apple-current-main strong{font-size:64px}
+  .mobile-bottom-nav button{font-size:10.5px}
+  .farm-parcel-breadcrumb{font-size:14.5px}
+  .farm-parcel-breadcrumb strong{font-size:15.5px}
+}
+@media(max-width:380px){
+  .content-wrap{padding-inline:11px}
+  .topbar{padding-inline:10px}
+  .notification-button,.admin-users-mobile,.mobile-session button,.mobile-session a{width:44px!important;height:44px!important;min-width:44px}
+  .irrigation-week-list,.selected-metric-grid,.parcel-meta-grid{grid-template-columns:1fr}
+  .sensor-readings{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .summary-tabs .summary-tab{font-size:12.5px;padding-inline:7px}
+}
+/* El contenido manda: en media ventana con sidebar, las rejillas
+   responden al ancho real disponible, no solo al de la ventana. */
+@container(max-width:980px){
+  .selected-parcel-layout{grid-template-columns:1fr}
+  .irrigation-verdict{grid-template-columns:1fr}
+  .apple-agronomic-grid,.report-support-block,.ai-result-grid{grid-template-columns:1fr}
+}
+@container(max-width:640px){
+  .decision-kpi-featured{grid-column:1/-1}
+  .stats-workspace .interactive-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+@media print{
+  .sidebar,.topbar,.mobile-bottom-nav,.chat-launcher,.agronomic-chat{display:none!important}
+  .main-area{margin:0!important}.content-wrap{max-width:none;padding:0;animation:none}
+  .view-card,.panel{box-shadow:none!important}
+}
+
+/* Ajustes tras render real a 360/768/1024/1600 */
+.sidebar{overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+@media(max-height:920px) and (min-width:901px){
+  .sidebar{padding-top:16px}.brand{margin-bottom:14px;padding:10px 13px}
+  .nav-item{min-height:46px}.side-section-label{margin-top:9px}
+  .side-section-label.second-label{margin-top:13px}
+  .connection-card{padding:10px 12px}
+}
+@media(max-width:700px){
+  .summary-tabs{align-items:stretch}
+  .summary-tabs .summary-tab{white-space:normal;text-align:center;line-height:1.2;min-height:50px;padding:8px 9px}
+}
+@media(max-width:420px){
+  .mobile-bottom-nav{left:7px;right:7px;padding:6px 4px;gap:1px}
+  .mobile-bottom-nav button{font-size:10px;letter-spacing:-.01em;padding-inline:1px}
+  .mobile-bottom-nav svg{width:19px;height:19px}
+}
